@@ -422,10 +422,24 @@ class TestRedactWithNER:
         assert "张三" not in redacted
 
     def test_should_skip_ner_when_fast_mode(self):
+        """Layer 2 is not consulted. The input is deliberately evidence-free
+        (no cue, no PII), so L1b declines it and the name survives — see
+        `test_should_redact_evidence_cued_name_when_fast_mode` for the contrast."""
         adapter = _mock_ner_adapter({"张三": [NEREntity("张三", "person", 0, 2, 0.95)]})
         with patch("argus_redact.glue.redact._get_ner_adapters", return_value=[adapter]):
             redacted, key = redact("张三去了北京", salt=42, mode="fast", lang="zh")
         assert "张三" in redacted
+        adapter.detect.assert_not_called()
+
+    def test_should_redact_evidence_cued_name_when_fast_mode(self):
+        """L1b fires on evidence, not on NER: the possessive PII label 的手机号
+        right after the name is the cue. Same mocked adapter, never called."""
+        adapter = _mock_ner_adapter({"张三": [NEREntity("张三", "person", 0, 2, 0.95)]})
+        with patch("argus_redact.glue.redact._get_ner_adapters", return_value=[adapter]):
+            redacted, key = redact("张三的手机号是13812345678", salt=42, mode="fast", lang="zh")
+        assert "张三" not in redacted
+        assert "13812345678" not in redacted
+        assert "张三" in key.values()
         adapter.detect.assert_not_called()
 
     def test_should_merge_ner_and_regex(self):
@@ -492,7 +506,10 @@ class TestMultiLanguageNER:
         for name in ("张三", "田中", "김철수"):
             assert name in restored
 
-    def test_should_keep_names_when_fast_mode(self):
+    def test_should_keep_bare_name_without_cue_when_fast_mode(self):
+        """A bare name with zero evidence is L1b's deliberate pass-over, not
+        "fast mode never redacts names": evidence-cued names ARE redacted at
+        Layer 1 — see `TestRedactWithNER`."""
         adapter = _mock_ner_adapter({"张三": [NEREntity("张三", "person", 0, 2, 0.95)]})
         with patch("argus_redact.glue.redact._get_ner_adapters", return_value=[adapter]):
             redacted, key = redact("张三在北京工作", salt=42, mode="fast", lang="zh")
