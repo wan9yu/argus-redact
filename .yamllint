@@ -1,0 +1,22 @@
+# yamllint conventions for this repo's workflows.
+#
+# These are the shapes GitHub Actions forces on us: a `uses:` line that pins a
+# 40-character commit SHA plus a version comment, and a `container:` line that
+# pins a 64-character image digest, cannot be wrapped without breaking the pin.
+# The defaults (80 columns, `---` document start, two spaces before a trailing
+# comment) describe a different house style, so encode ours instead of silently
+# disagreeing with the tool.
+extends: default
+
+rules:
+  line-length:
+    max: 200
+    allow-non-breakable-words: true
+  # A workflow file is one document; GitHub Actions does not need `---`.
+  document-start: disable
+  # `on:` is a GitHub Actions key, not a YAML 1.1 boolean.
+  truthy:
+    allowed-values: ["true", "false", "on"]
+  # `run: pytest ...  # comment` (a single space) is the style used throughout.
+  comments:
+    min-spaces-from-content: 1
