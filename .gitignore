@@ -17,7 +17,12 @@ tests/benchmark/data/*
 _core*.so
 *.dSYM/
 target/
-.venv/
+# Local venvs, interpreter pin, and uv resolution cache. None is a reproducible build
+# input: CI installs with pip from pyproject (and pins what it needs in constraints/).
+# They stay per-machine — revisit only if uv becomes the CI install path.
+.venv*/
+.python-version
+uv.lock
 
 # wasm-pack build output — a generated artifact (CI regenerates + attaches it to
 # the GH release). wasm-pack also writes a pkg/.gitignore of `*`, but ignore it at
