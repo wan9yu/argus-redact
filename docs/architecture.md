@@ -346,8 +346,12 @@ Takes merged entities and produces the key (replacement mapping).
 Entities: [("张三", person), ("13812345678", phone), ("星巴克", location)]
            │
            ▼ apply strategies from config
-Key:     {"P-037": "张三", "[手机号已脱敏]": "13812345678", "[咖啡店]": "星巴克"}
+Key:     {"P-037": "张三", "138****5678": "13812345678", "LOCA-59624": "星巴克"}
 ```
+
+(The default strategies produce a pseudonym code, a mask, and a per-type code; the
+bracketed label forms in the strategy table below — `[咖啡店①]`, `[身份证号①]` — come
+from `category` / `remove`.)
 
 **Strategy dispatch:**
 
@@ -380,10 +384,10 @@ Takes the original text, merged entities (sorted by position), and key. Produces
 ```
 text:     "张三的手机号是13812345678"
 entities: [(0,2,"张三"), (8,19,"13812345678")]
-key:      {"P-037":"张三", "[手机号已脱敏]":"13812345678"}
+key:      {"P-037":"张三", "138****5678":"13812345678"}
            │
            ▼ replace right-to-left (preserves offsets)
-output:   "P-037的手机号是[手机号已脱敏]"
+output:   "P-037的手机号是138****5678"
 ```
 
 **Right-to-left replacement:** Entities are replaced from end of text to start, so earlier offsets remain valid. This avoids the need to recalculate positions after each replacement.

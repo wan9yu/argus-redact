@@ -27,7 +27,7 @@ pip install argus-redact[serve]      # + HTTP API server
 | Platform | Status |
 |----------|--------|
 | macOS ARM/Intel | ✓ Tested |
-| Linux x86_64 | ✓ CI (Python 3.10-3.13) |
+| Linux x86_64 | ✓ CI (Python 3.12-3.13) |
 | Linux ARM (Raspberry Pi) | ✓ Tested |
 | Windows | Untested (encoding fixes applied) |
 
@@ -151,8 +151,9 @@ redacted, key = redact(
     "王五给John发了邮件，讨论了Apple的offer，电话13812345678",
     lang="auto",
     mode="ner",
+    salt=42,
 )
-# "P-037给P-012发了邮件，讨论了[某公司]的offer，电话[手机号已脱敏]"
+# "P-83811给O-05054发了邮件，讨论了LOCA-59624的offer，电话138****5678"
 ```
 
 Chinese names → Chinese NER. English names → English NER. Phone patterns → regex. Merged automatically. Default `mode="fast"` would catch the phone via regex and `王五` via L1b proximity scoring, but not `John` or `Apple` — standalone English entities need `mode="ner"` or a `names=[...]` hint.

@@ -127,14 +127,18 @@ redacted, key, details = redact("张三在星巴克", detailed=True)
 
 **Rule for tests:** Use `salt` + `key=dict` + `mode="fast"` and your tests become fully deterministic with zero side effects:
 
+<!-- pin -->
 ```python
-# Fully pure, fully testable
-text, key = redact("张三 13812345678", salt=42, mode="fast")
-assert text == "张三 [手机号已脱敏]"  # deterministic
-assert key == {"[手机号已脱敏]": "13812345678"}  # deterministic
+from argus_redact import redact, restore
 
-restored = restore(text, key, guard=False)  # local text, no LLM round-trip
-assert restored == "张三 13812345678"  # pure
+# Fully pure, fully testable
+text, key = redact("张三 13812345678", salt=42, mode="fast", lang="zh")
+print(text)
+# expected: P-83811 138****5678
+print(sorted(key.items()))
+# expected: [('138****5678', '13812345678'), ('P-83811', '张三')]
+print(restore(text, key, guard=False))
+# expected: 张三 13812345678
 ```
 
 ### Behavior
@@ -991,11 +995,12 @@ The key is a `dict[str, str]` mapping replacements to originals:
 {
     "P-037":         "王五",
     "P-012":         "张三",
-    "[咖啡店]":       "星巴克",
-    "[某公司]":       "阿里",
-    "[手机号已脱敏]":  "13812345678",
+    "O-04512":       "阿里",
+    "138****5678":   "13812345678",
 }
 ```
+
+Every default replacement carries its type: `person`/`organization` become `P-NNNNN`/`O-NNNNN` pseudonyms, `phone`/`email`/`bank_card` become masks (`138****5678`), and the rest become per-type codes (`ID-NNNNN`, `MED-NNNNN`, …). The bracketed label forms (`[手机号已脱敏]`, `[某公司]`) belong to the `placeholder` strategy (shown in the strategy table below).
 
 ### Serialized format (JSON file)
 
@@ -1037,16 +1042,16 @@ text2, key = redact("王五和李四聊天", key=key)
 For debugging or quality evaluation, pass `detailed=True`:
 
 ```python
-redacted, key, details = redact("张三的手机号是13812345678", detailed=True)
+redacted, key, details = redact("张三的手机号是13812345678", salt=42, detailed=True)
 
 details["entities"]
 # [
-#   {"original": "张三", "replacement": "P-042",
-#    "type": "person", "layer": 2, "confidence": 0.95,
+#   {"original": "张三", "replacement": "P-83811",
+#    "type": "person", "layer": 1, "confidence": 1.0,
 #    "start": 0, "end": 2},
-#   {"original": "13812345678", "replacement": "[手机号已脱敏]",
+#   {"original": "13812345678", "replacement": "138****5678",
 #    "type": "phone", "layer": 1, "confidence": 1.0,
-#    "start": 6, "end": 17},
+#    "start": 7, "end": 18},
 # ]
 
 details["stats"]
