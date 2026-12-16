@@ -337,7 +337,7 @@ fn merge_priority(
             }
         }
     }
-    final_.sort_by(|a, b| a.start.cmp(&b.start));
+    final_.sort_by_key(|a| a.start);
     final_
 }
 

@@ -56,20 +56,15 @@ pub trait FakerFactory {
 /// if/else chain. The Python binding folds the existing `faker_name` /
 /// `custom_faker` dict fields into this enum (`faker_name` wins, then
 /// `custom_faker`, then `None`) — the Python dict shape is unchanged.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub enum FakerResolution {
     /// Built-in faker function name (resolved via [`resolve_faker`]).
     Builtin(String),
     /// Custom Python callable, invoked through the [`FakerFactory`] callback.
     Custom,
     /// No faker → pseudonym fallback (organization → org_gen, else per-type gen).
+    #[default]
     None,
-}
-
-impl Default for FakerResolution {
-    fn default() -> Self {
-        FakerResolution::None
-    }
 }
 
 /// Per-type resolved replacement info, built in Python from the registry +
@@ -417,10 +412,9 @@ impl<'f, F: PseudoFactory> ReplaceSession<'f, F> {
         if capture_indoc
             && !cand.is_empty()
             && (self.used_labels.contains(cand) || text.contains(cand))
+            && self.used_labels.insert(cand.to_string())
         {
-            if self.used_labels.insert(cand.to_string()) {
-                cell_added.push(cand.to_string());
-            }
+            cell_added.push(cand.to_string());
         }
         let mut resolved = self.resolve_maybe_tracked(cand, entity_type, track)?;
         // Cover doc forms that already carry the `①`-suffixed (or `(21)`-suffixed)

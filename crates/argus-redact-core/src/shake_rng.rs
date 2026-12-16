@@ -86,7 +86,7 @@ impl ShakeRng {
         let rng = (b as i128 - a as i128 + 1) as u128;
         // bytes_needed = max(1, ((rng - 1).bit_length() + 7) // 8)
         let bits = 128 - (rng - 1).leading_zeros(); // (rng - 1).bit_length()
-        let bytes_needed = std::cmp::max(1, ((bits + 7) / 8) as usize);
+        let bytes_needed = std::cmp::max(1, bits.div_ceil(8) as usize);
         // max_unbiased = (1 << (bytes_needed*8)) - ((1 << (bytes_needed*8)) % rng)
         let space: u128 = 1u128 << (bytes_needed * 8);
         let max_unbiased = space - (space % rng);
