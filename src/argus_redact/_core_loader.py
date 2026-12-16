@@ -19,13 +19,22 @@ stay in the consumer's namespace, but they now derive from the loader's _core
 reference instead of duplicating the try/except themselves.
 """
 
+from typing import Any
+
 try:
-    from argus_redact import _core  # type: ignore[attr-defined]
+    from argus_redact import _core as _core_module  # type: ignore[attr-defined]
 
     HAS_CORE = True
 except ImportError:
-    _core = None  # type: ignore[assignment]
+    _core_module = None  # type: ignore[assignment]
     HAS_CORE = False
+
+# `_core` is a compiled extension module with no type stubs shipped, so `Any` is the
+# honest description: every `_core.<symbol>` call site is a real (checked-at-build)
+# binding, not something a static checker can see. Declaring the alias here keeps the
+# extension's absence of stubs from turning into "unknown import symbol" at every
+# downstream import.
+_core: Any = _core_module
 
 
 def parse_build_stamp(stamp: str) -> tuple[str, str]:

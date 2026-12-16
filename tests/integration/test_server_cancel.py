@@ -33,6 +33,7 @@ import functools
 import importlib.util
 import threading
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -174,12 +175,15 @@ class TestPerScanTokenIsolation:
         monkeypatch.setattr(server_module, "_SCAN_TIMEOUT_SECONDS", 30.0)
         monkeypatch.setattr(server_module, "_admitted_scans", 0)
 
-        tokens: dict[str, object] = {}
+        # The token type lives in the untyped `_core` extension, so `Any` is the
+        # honest element type: `object` here made every `tokens[...]` attribute
+        # access a type error while adding no safety.
+        tokens: dict[str, Any] = {}
         a_in = threading.Event()
         b_in = threading.Event()
         release = threading.Event()
 
-        def _scan(text, *args, cancel_token=None, **kwargs):
+        def _scan(text, *args, cancel_token: Any = None, **kwargs):
             tokens[text] = cancel_token
             (a_in if text == "A" else b_in).set()
             assert release.wait(timeout=10), "scan gate was never released"
@@ -253,7 +257,7 @@ class TestCpuReclamationOnDeadline:
 
         entered = threading.Event()
 
-        def _cooperative_scan(text, *args, cancel_token=None, **kwargs):
+        def _cooperative_scan(text, *args, cancel_token: Any = None, **kwargs):
             entered.set()
             # Poll the token like the real core's detect loop. The ONLY thing that
             # ends this loop is the deadline tripping the token — the test never
@@ -321,7 +325,7 @@ class TestCpuReclamationOnClientDisconnect:
 
         entered = threading.Event()
 
-        def _cooperative_scan(*args, cancel_token=None, **kwargs):
+        def _cooperative_scan(*args, cancel_token: Any = None, **kwargs):
             # Poll the token like the real core's detect loop. The ONLY thing that
             # ends this loop is the disconnect tripping the token — the test never
             # releases it. The 5 ms is a poll CADENCE (yield the GIL), not a sync
@@ -464,7 +468,7 @@ class TestDisconnectWatchIsInvisibleWithoutADisconnect:
 
         entered = threading.Event()
 
-        def _cooperative_scan(*args, cancel_token=None, **kwargs):
+        def _cooperative_scan(*args, cancel_token: Any = None, **kwargs):
             entered.set()
             while not cancel_token.is_cancelled():
                 time.sleep(0.005)
@@ -512,7 +516,7 @@ class TestCpuReclamationOnShutdown:
 
         entered = threading.Event()
 
-        def _cooperative_scan(*args, cancel_token=None, **kwargs):
+        def _cooperative_scan(*args, cancel_token: Any = None, **kwargs):
             entered.set()
             while not cancel_token.is_cancelled():
                 time.sleep(0.005)
@@ -529,8 +533,8 @@ class TestCpuReclamationOnShutdown:
         app = _make_app()
         # anyio.fail_after is a HANG-GUARD, not synchronization: a broken shutdown
         # trip would block the task-group drain forever; this turns that into a loud
-        # failure rather than a silent hang. (anyio, not asyncio.timeout, which is
-        # 3.11+; the project's supported floor is Python 3.10.)
+        # failure rather than a silent hang. (anyio.fail_after, matching the
+        # anyio.move_on_after scan deadline in server.py.)
         with anyio.fail_after(10):
             async with _lifespan_running(app):
                 assert app.state.live_tokens is not None, (

@@ -10,9 +10,10 @@ import os
 import time
 import warnings
 from pathlib import Path
+from typing import Any, Literal, overload
 
 from argus_redact._safe_io import safe_read_text as _safe_read_text
-from argus_redact._types import PatternMatch
+from argus_redact._types import PatternMatch, RedactReport
 from argus_redact.exceptions import LayerUnavailableError, SecurityWarning
 from argus_redact.lang._loader import core_patterns
 from argus_redact.layers import LAYER_NER, LAYER_SEMANTIC
@@ -873,6 +874,102 @@ def _build_type_map(key: dict[str, str], entities: list[PatternMatch]) -> dict[s
     return {reverse[e.text]: e.type for e in entities if e.text in reverse}
 
 
+@overload
+def redact(
+    text: str,
+    *,
+    report: Literal[True],
+    detailed: bool = False,
+    with_types: bool = False,
+    key: dict | str | None = None,
+    lang: str | list[str] = "zh",
+    mode: str = "fast",
+    salt: int | bytes | None = None,
+    config: dict | str | None = None,
+    names: list[str] | None = None,
+    profile: str | None = None,
+    types: list[str] | None = None,
+    types_exclude: list[str] | None = None,
+    unified_prefix: str | None = None,
+    strict: bool = False,
+    _pre_detected: "list[PatternMatch] | None" = None,
+) -> RedactReport:
+    """One call's full report (`report=True`)."""
+    ...
+
+
+@overload
+def redact(
+    text: str,
+    *,
+    report: Literal[False] = False,
+    detailed: Literal[True],
+    with_types: bool = False,
+    key: dict | str | None = None,
+    lang: str | list[str] = "zh",
+    mode: str = "fast",
+    salt: int | bytes | None = None,
+    config: dict | str | None = None,
+    names: list[str] | None = None,
+    profile: str | None = None,
+    types: list[str] | None = None,
+    types_exclude: list[str] | None = None,
+    unified_prefix: str | None = None,
+    strict: bool = False,
+    _pre_detected: "list[PatternMatch] | None" = None,
+) -> tuple[str, dict[str, str], dict[str, Any]]:
+    """Redacted text, key, and per-call details (`detailed=True`)."""
+    ...
+
+
+@overload
+def redact(
+    text: str,
+    *,
+    report: Literal[False] = False,
+    detailed: Literal[False] = False,
+    with_types: Literal[True],
+    key: dict | str | None = None,
+    lang: str | list[str] = "zh",
+    mode: str = "fast",
+    salt: int | bytes | None = None,
+    config: dict | str | None = None,
+    names: list[str] | None = None,
+    profile: str | None = None,
+    types: list[str] | None = None,
+    types_exclude: list[str] | None = None,
+    unified_prefix: str | None = None,
+    strict: bool = False,
+    _pre_detected: "list[PatternMatch] | None" = None,
+) -> tuple[str, dict[str, str], dict[str, str]]:
+    """Redacted text, key, and a replacement-to-PII-type map (`with_types=True`)."""
+    ...
+
+
+@overload
+def redact(
+    text: str,
+    *,
+    report: Literal[False] = False,
+    detailed: Literal[False] = False,
+    with_types: Literal[False] = False,
+    key: dict | str | None = None,
+    lang: str | list[str] = "zh",
+    mode: str = "fast",
+    salt: int | bytes | None = None,
+    config: dict | str | None = None,
+    names: list[str] | None = None,
+    profile: str | None = None,
+    types: list[str] | None = None,
+    types_exclude: list[str] | None = None,
+    unified_prefix: str | None = None,
+    strict: bool = False,
+    _pre_detected: "list[PatternMatch] | None" = None,
+) -> tuple[str, dict[str, str]]:
+    """Redacted text and key (the default shape)."""
+    ...
+
+
 def redact(
     text: str,
     *,
@@ -891,6 +988,11 @@ def redact(
     unified_prefix: str | None = None,
     strict: bool = False,
     _pre_detected: "list[PatternMatch] | None" = None,
+) -> (
+    tuple[str, dict[str, str]]
+    | tuple[str, dict[str, str], dict[str, Any]]
+    | tuple[str, dict[str, str], dict[str, str]]
+    | RedactReport
 ):
     """Detect and replace PII in text.
 
@@ -994,9 +1096,24 @@ def _redact_impl(
         if config_path.suffix in (".yaml", ".yml"):
             import yaml
 
-            config = yaml.safe_load(_safe_read_text(config_path))
+            try:
+                loaded = yaml.safe_load(_safe_read_text(config_path))
+            except yaml.YAMLError as exc:
+                raise ValueError(f"Config file is not valid YAML: {config_path}: {exc}") from exc
         else:
-            config = json.loads(_safe_read_text(config_path))
+            try:
+                loaded = json.loads(_safe_read_text(config_path))
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"Config file is not valid JSON: {config_path}: {exc}") from exc
+        # A config file must hold a mapping. A list/scalar would otherwise reach the
+        # per-type merge below and fail there with an opaque attribute error far from
+        # the offending file.
+        if not isinstance(loaded, dict):
+            raise ValueError(
+                f"Config file must contain a mapping (dict), got "
+                f"{type(loaded).__name__}: {config_path}"
+            )
+        config = loaded
 
     # Resolve profile → types filter + strategy overrides
     if profile is not None:
@@ -1039,7 +1156,13 @@ def _redact_impl(
     if isinstance(key, str):
         key_file = key
         path = Path(key_file)
-        existing_key = json.loads(_safe_read_text(path)) if path.exists() else {}
+        if path.exists():
+            try:
+                existing_key = json.loads(_safe_read_text(path))
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"Key file is not valid JSON: {path}: {exc}") from exc
+        else:
+            existing_key = {}
     elif isinstance(key, dict):
         existing_key = dict(key)
 

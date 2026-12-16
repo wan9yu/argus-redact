@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import warnings
+from typing import Any
 
 # --- Shared HTTP-server test harness ---------------------------------------
 #
@@ -73,7 +74,7 @@ async def _lifespan_running(app):
         await task
 
 
-def _make_app():
+def _make_app() -> Any:
     from argus_redact.server import create_app
 
     with warnings.catch_warnings():
