@@ -2,6 +2,52 @@
 
 All notable changes to argus-redact. Maintained from v0.6.6 forward. Prior releases documented in git history and `docs/known-issues.md` "Recently Fixed".
 
+## v0.8.23 — require Python 3.12+
+
+A patch-numbered release that is **breaking for Python 3.10 / 3.11**: no detection
+behaviour changes (`mode="fast"` redaction of plain text is byte-for-byte identical to
+v0.8.22), but the supported-interpreter floor moved.
+
+### Breaking changes
+
+- **`requires-python` is now `>=3.12`** (was `>=3.10`). Python 3.10 and 3.11 are no longer
+  supported: no cp310/cp311 wheels are published, and no 3.10/3.11 test leg runs. Release
+  0.8.22 and earlier stay installable and keep receiving security fixes, so 3.10/3.11
+  users are not stranded.
+
+**Migration:** on Python 3.10 or 3.11, pip keeps resolving the last compatible release
+(0.8.22). Pin it explicitly if you need a reproducible install there:
+`pip install "argus-redact<0.8.23"`. Everything else — the public API, the default
+strategies, the `fast` / `ner` / `auto` modes — is unchanged.
+
+### Changed
+
+- Pre-built wheels now cover Python 3.12 / 3.13 (7 platform legs, 14 wheels, down from 28).
+- `ruff` targets `py312`; the `tomllib` availability guard in the declared-dependency drift
+  test is gone (stdlib from 3.11).
+
+### Fixed
+
+- **`redact()` now has overloads and a return annotation.** Its four return shapes
+  (2-tuple, 3-tuple for `detailed`, 3-tuple for `with_types`, `RedactReport` for `report`)
+  were previously invisible to type checkers, so every `text, key = redact(...)` was an
+  error and completion was blind. The parameter list — the frozen Layer-1 contract — is
+  unchanged.
+- **A config or key file that does not hold a mapping now fails at load, not later.**
+  A JSON/YAML config containing a list or scalar, or an unparseable config/key file,
+  raised an opaque `AttributeError`/`JSONDecodeError` deep in the per-type merge. It now
+  raises `ValueError` naming the file (`Config file must contain a mapping …`,
+  `Config file is not valid JSON: …`, `Key file is not valid JSON: …`).
+- `_core` is declared as what it is — an untyped compiled extension (`Any`) — instead of
+  being an unresolved import symbol at every consumer.
+
+### Docs
+
+- `docs/api-reference.md` "Rule for tests": the example claimed fast mode left `张三` alone
+  and masked the phone as `[手机号已脱敏]`. Both were stale — the name is redacted when an
+  evidence cue sits next to it (here the possessive `的手机号`), and the default phone
+  strategy is `mask` (`138****5678`). The block is now a CI-pinned example.
+
 ## v0.8.22 — raise the JWT ceiling when the token exceeds the carry window
 
 Reported by Ninad Phalak (ninadphalak@gmail.com).

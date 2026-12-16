@@ -178,6 +178,7 @@ def test_import_does_no_filesystem_reads(tmp_path: Path):
     copied = tmp_path / "scripts" / "sync_docs_version.py"
     shutil.copy(_SCRIPT, copied)
     spec = importlib.util.spec_from_file_location("sync_docs_version_isolated", copied)
+    assert spec is not None and spec.loader is not None, f"cannot load {copied}"
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)  # tmp_path holds no docs/pii-types.md
     assert mod._REPO == tmp_path
@@ -190,15 +191,16 @@ def test_check_passes_after_sync(fake_repo: Path):
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_script_imports_under_python_3_10():
-    """Regression guard for v0.6.6 CI failure (tomllib was 3.11+).
+def test_script_should_import_cleanly():
+    """Smoke import of the sync script.
 
-    The script must import successfully on Python >= 3.10 without depending
-    on any version-conditional stdlib module.
+    Historically this guarded the v0.6.6 CI failure (the script imported
+    `tomllib`, which was 3.11+, so the 3.10 leg broke). With a 3.12 floor that
+    class of failure is gone, so this is now only a plain import check.
     """
     import importlib.util
 
-    assert sys.version_info >= (3, 10), "argus-redact requires Python 3.10+"
     spec = importlib.util.spec_from_file_location("sync_docs_version", _SCRIPT)
+    assert spec is not None and spec.loader is not None, f"cannot load {_SCRIPT}"
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)  # must not raise ModuleNotFoundError

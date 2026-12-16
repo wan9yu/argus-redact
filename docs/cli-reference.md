@@ -199,7 +199,7 @@ argus-redact info
 ### Output
 
 ```
-argus-redact v0.8.22
+argus-redact v0.8.23
 
 Languages:
   zh  Chinese    regex (14+ patterns) + NER

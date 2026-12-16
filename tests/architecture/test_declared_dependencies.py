@@ -6,13 +6,8 @@ from __future__ import annotations
 
 import ast
 import sys
+import tomllib
 from pathlib import Path
-
-import pytest
-
-# tomllib is stdlib only on Python 3.11+; skip this dev-only drift gate on 3.10
-# (it runs on 3.11-3.13, covering the version-independent import-declaration invariant).
-tomllib = pytest.importorskip("tomllib")
 
 _REPO = Path(__file__).parents[2]
 _SRC = _REPO / "src" / "argus_redact"
@@ -57,7 +52,7 @@ def _declared() -> set[str]:
             name = name.split(sep)[0]
         # pyproject name -> import name (pyyaml imports as `yaml`)
         key = name.strip().lower()
-        out.add({"pyyaml": "yaml"}.get(key, key.replace("-", "_")))
+        out.add({"pyyaml": "yaml"}.get(key) or key.replace("-", "_"))
     return out
 
 

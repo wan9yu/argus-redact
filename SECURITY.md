@@ -7,7 +7,8 @@ key restoration, or cryptographic derivation are treated as high priority.
 
 | Version | Supported |
 |---------|-----------|
-| 0.8.x   | ✅ |
+| 0.8.23  | ✅ |
+| ≤ 0.8.22 | ✅ security fixes only — last releases supporting Python 3.10 / 3.11 |
 | < 0.8   | ❌ (please upgrade) |
 
 ## Reporting a Vulnerability
