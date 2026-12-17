@@ -445,6 +445,24 @@ class TestRestoreKeyFileLoadIsGlueOnly:
 
         assert result == "王五 是好人"
 
+    def test_public_restore_should_raise_valueerror_when_key_file_is_not_a_mapping(self, tmp_path):
+        from argus_redact import restore as public_restore
+
+        key_path = tmp_path / "key.json"
+        key_path.write_text("[1, 2, 3]", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="Key file must contain a mapping"):
+            public_restore("P-037 是好人", str(key_path), guard=False)
+
+    def test_public_restore_should_raise_valueerror_when_key_file_is_not_valid_json(self, tmp_path):
+        from argus_redact import restore as public_restore
+
+        key_path = tmp_path / "key.json"
+        key_path.write_text("{not json", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="Key file is not valid JSON"):
+            public_restore("P-037 是好人", str(key_path), guard=False)
+
     def test_pure_restore_module_should_be_filesystem_free(self):
         """Structural guard: pure/restore.py must not import the project's
         filesystem helper or json (those moved to glue/restore.py)."""

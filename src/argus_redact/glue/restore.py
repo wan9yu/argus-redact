@@ -12,12 +12,24 @@ from argus_redact.pure.restore import restore as _pure_restore
 
 
 def _load_key_file(path: str) -> dict[str, str]:
-    """Read a JSON key file from ``path`` (symlink-refusing) into a dict."""
+    """Read a JSON key file from ``path`` (symlink-refusing) into a dict.
+
+    A file that is not valid JSON, or whose top level is not a mapping, raises
+    ``ValueError`` naming the file — the same contract as ``redact(key=…)``.
+    """
     import json
 
     from argus_redact._safe_io import safe_read_text
 
-    return json.loads(safe_read_text(path))
+    try:
+        loaded = json.loads(safe_read_text(path))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Key file is not valid JSON: {path}: {exc}") from exc
+    if not isinstance(loaded, dict):
+        raise ValueError(
+            f"Key file must contain a mapping (dict), got {type(loaded).__name__}: {path}"
+        )
+    return loaded
 
 
 def restore(
