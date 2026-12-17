@@ -210,3 +210,33 @@ class TestProfileConfigDeepMerge:
         assert "PHON-" in redacted
         assert "*" not in redacted
         assert key
+
+
+class TestNonMappingFiles:
+    def test_redact_should_raise_valueerror_when_config_file_is_not_a_mapping(self, tmp_path):
+        config_path = tmp_path / "list.json"
+        config_path.write_text("[1, 2, 3]", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="Config file must contain a mapping"):
+            redact("call 13800138000", lang="zh", config=str(config_path))
+
+    def test_redact_should_raise_valueerror_when_key_file_is_not_a_mapping(self, tmp_path):
+        key_path = tmp_path / "list.json"
+        key_path.write_text("[1, 2, 3]", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="Key file must contain a mapping"):
+            redact("call 13800138000", lang="zh", key=str(key_path))
+
+    def test_redact_should_raise_valueerror_when_config_file_is_not_valid_json(self, tmp_path):
+        config_path = tmp_path / "bad.json"
+        config_path.write_text("{not json", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="Config file is not valid JSON"):
+            redact("call 13800138000", lang="zh", config=str(config_path))
+
+    def test_redact_should_raise_valueerror_when_key_file_is_not_valid_json(self, tmp_path):
+        key_path = tmp_path / "bad.json"
+        key_path.write_text("{not json", encoding="utf-8")
+
+        with pytest.raises(ValueError, match="Key file is not valid JSON"):
+            redact("call 13800138000", lang="zh", key=str(key_path))

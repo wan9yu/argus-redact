@@ -32,11 +32,13 @@ strategies, the `fast` / `ner` / `auto` modes — is unchanged.
   (2-tuple, 3-tuple for `detailed`, 3-tuple for `with_types`, `RedactReport` for `report`)
   were previously invisible to type checkers, so every `text, key = redact(...)` was an
   error and completion was blind. The parameter list — the frozen Layer-1 contract — is
-  unchanged.
+  unchanged. A dynamic `bool` flag falls back to the union overload, and the package now
+  ships a `py.typed` marker so type checkers read the inline annotations from the wheel.
 - **A config or key file that does not hold a mapping now fails at load, not later.**
-  A JSON/YAML config containing a list or scalar, or an unparseable config/key file,
-  raised an opaque `AttributeError`/`JSONDecodeError` deep in the per-type merge. It now
-  raises `ValueError` naming the file (`Config file must contain a mapping …`,
+  A JSON/YAML config or key file containing a list or scalar, or an unparseable
+  config/key file, raised an opaque `AttributeError`/`JSONDecodeError`/pyo3 `TypeError`
+  deep in the pipeline. It now raises `ValueError` naming the file
+  (`Config file must contain a mapping …`, `Key file must contain a mapping …`,
   `Config file is not valid JSON: …`, `Key file is not valid JSON: …`).
 - `_core` is declared as what it is — an untyped compiled extension (`Any`) — instead of
   being an unresolved import symbol at every consumer.

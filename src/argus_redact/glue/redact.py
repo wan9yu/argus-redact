@@ -970,6 +970,35 @@ def redact(
     ...
 
 
+@overload
+def redact(
+    text: str,
+    *,
+    report: bool = False,
+    detailed: bool = False,
+    with_types: bool = False,
+    key: dict | str | None = None,
+    lang: str | list[str] = "zh",
+    mode: str = "fast",
+    salt: int | bytes | None = None,
+    config: dict | str | None = None,
+    names: list[str] | None = None,
+    profile: str | None = None,
+    types: list[str] | None = None,
+    types_exclude: list[str] | None = None,
+    unified_prefix: str | None = None,
+    strict: bool = False,
+    _pre_detected: "list[PatternMatch] | None" = None,
+) -> (
+    tuple[str, dict[str, str]]
+    | tuple[str, dict[str, str], dict[str, Any]]
+    | tuple[str, dict[str, str], dict[str, str]]
+    | RedactReport
+):
+    """Flags passed as a plain `bool` (not a literal) — returns the union."""
+    ...
+
+
 def redact(
     text: str,
     *,
@@ -1158,9 +1187,15 @@ def _redact_impl(
         path = Path(key_file)
         if path.exists():
             try:
-                existing_key = json.loads(_safe_read_text(path))
+                loaded_key = json.loads(_safe_read_text(path))
             except json.JSONDecodeError as exc:
                 raise ValueError(f"Key file is not valid JSON: {path}: {exc}") from exc
+            if not isinstance(loaded_key, dict):
+                raise ValueError(
+                    f"Key file must contain a mapping (dict), got "
+                    f"{type(loaded_key).__name__}: {path}"
+                )
+            existing_key = loaded_key
         else:
             existing_key = {}
     elif isinstance(key, dict):
