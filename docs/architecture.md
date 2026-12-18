@@ -60,7 +60,7 @@ Internally, `redact()` runs a three-layer detection pipeline where each layer pa
                         │   │   │
                         ▼   │   │
                  ┌──────────┐   │
-                 │ Layer 1b  │   │  Person name detection (zh)
+                 │ Layer 1b  │   │  Person name detection (zh + en, evidence-gated)
                  │ Names     │   │  ← consumes text_intent (threshold adjustment)
                  └─────┬────┘   │
                        │        │
@@ -137,7 +137,7 @@ text = "张三的手机号是13812345678，身份证号是110101199003071234"
 
 Layer 1 has two sub-phases:
 - **1a: Structural PII** — regex patterns for phone, ID, bank card, email, self-reference pronouns, medical, etc.
-- **1b: Person names (zh)** — candidate generation (surname + CJK chars, filtered by negative dictionary) + evidence scoring. **Requires at least one structural evidence signal** (context prefix, honorific suffix, PII proximity) — bare names without evidence are left to Layer 2 NER.
+- **1b: Person names (zh + en)** — evidence-gated scoring: zh candidates (surname + CJK chars, filtered by negative dictionary) and en candidates (given-name/surname pools) both require at least one structural evidence signal (context prefix, honorific suffix, PII proximity) — bare names without evidence are left to Layer 2 NER.
 
 #### L1b evidence scoring (zh)
 
@@ -176,7 +176,7 @@ After 1a runs, `produce_hints()` generates **cross-layer hints** that downstream
 | `text_intent` | L1a | L1b, L2 | instruction → raise threshold / skip NER |
 | `pii_density` | L1a | L2 | high → lower NER confidence threshold |
 
-Kinship vocabulary and command-mode triggers used by `produce_hints()` are configured per language. v0.5.6 covers `zh`, `en`, `ja`, `ko`, `de` — each maintains its own `lang/<code>/hints.py` module exposing `KINSHIP` / `KINSHIP_PREFIXES` / `COMMAND_PREFIXES` / `COMMAND_SUFFIXES` / `COMMAND_PATTERN(S)` constants. `pure/hints.py` aggregates them at import time; adding a new language is a single-file drop-in plus appending the module to the registry.
+Kinship vocabulary and command-mode triggers used by the hint producer are configured per language: all eight packs (`zh`, `en`, `ja`, `ko`, `de`, `uk`, `in`, `br`) keep a `lang/<code>/hints.py` module exposing `KINSHIP` / `KINSHIP_PREFIXES` / `COMMAND_PREFIXES` / `COMMAND_SUFFIXES` / `COMMAND_PATTERN(S)` constants. Production hints are produced in Rust (`_core.produce_hints_l1`) from `crates/argus-redact-core/data/hints.ron`; `pure/hints.py` aggregates the Python tables only as a parity-test oracle, and `tests/architecture/test_hints_data_parity.py` locks RON == Python == frozen fingerprints. Adding a language means adding `hints.py` and folding its pools into `hints.ron`, then re-freezing those fingerprints.
 
 Layer 1 has a private partial-detection variant `_detect_partial` (since v0.5.7) used by `StreamingRedactor` for cross-chunk entity boundaries. It accumulates input until a sentence boundary, then runs the full L1 pipeline on the completed prefix and carries the residual into the next call. See `docs/design-streaming-incremental.md`.
 
@@ -357,16 +357,16 @@ from `category` / `remove`.)
 
 | Strategy | Input | Output | Unique? |
 |----------|-------|--------|---------|
-| `pseudonym` | "张三" | "P-037" | Yes (random code) |
-| `category` | "星巴克" | "[咖啡店①]" | Yes (numbered on collision) |
+| `pseudonym` | "张三" | "P-83811" | Yes (random code) |
+| `category` | "朝阳区" | "[LOCATION]" | Yes (numbered on collision) |
 | `mask` | "13812345678" | "138****5678" | Yes (visible digits differ) |
-| `remove` | "110101199003071234" | "[身份证号①]" | Yes (numbered on collision) |
+| `remove` | "110101199003074610" | "ID-03292" | Yes (per-type code; a literal `replacement` gets numbered on collision) |
 
 **Uniqueness guarantee:** Every replacement in the key must be unique — it's a dict key. `pseudonym` and `mask` produce unique outputs naturally. `category` and `remove` append a circled number (①②③...) when a collision occurs. First occurrence has no suffix, second gets ①, third gets ②, etc.
 
 **Pseudonym generation:**
-- Code = prefix + random integer from `code_range` (default 1-999)
-- Codes are **not sequential** — P-037 doesn't imply 37 entities
+- Code = prefix + random integer from `code_range` (default 1-99999, rendered 5-digit: `P-83811`)
+- Codes are **not sequential** — `P-83811` doesn't imply 83,811 entities
 - Within one `redact()` call, same entity always gets same code
 - Across calls (without reusing key), same entity gets different code
 
@@ -495,9 +495,9 @@ Not all parts of argus-redact are equal. The codebase is structured into three l
 │                                                             │
 │  detect_ner(text, lang) → entities       ← model loading   │
 │  detect_semantic(text, prompt) → entities ← LLM inference   │
-│  read_key_file(path) → dict              ← file I/O        │
-│  write_key_file(path, key) → None        ← file I/O        │
-│  generate_random_seed() → int            ← entropy source   │
+│  safe_read_text(path) → str              ← file I/O        │
+│  safe_write_key(path, key) / safe_write_text ← file I/O    │
+│  secrets.token_bytes(32) → bytes         ← entropy source   │
 └─────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────┐
@@ -514,9 +514,9 @@ Not all parts of argus-redact are equal. The codebase is structured into three l
 │    7. entities = merge_entities(entities)      [pure]       │
 │    8. entities = boost_cross_layer(entities)   [pure]       │
 │    9. entities = filter_self_reference(hints)  [pure]       │
-│    6. redacted, key = replace(text, ..., salt)  [pure]       │
-│    7. write_key_file(path, key) if needed       [impure]     │
-│    8. return (redacted, key)                                 │
+│    10. redacted, key = replace(text, ..., salt)  [pure]      │
+│    11. safe_write_key(path, key) if needed       [impure]    │
+│    12. return (redacted, key)                                │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -611,10 +611,10 @@ The test suite verifies that specs stay in sync with the runtime:
 
 | Test | What it checks |
 |------|---------------|
-| `test_every_pattern_type_has_a_spec` | No pattern type without a spec |
-| `test_spec_label_matches_pattern_label` | Spec and pattern labels agree |
-| `test_spec_strategy_matches_replacer_default` | Spec and replacer strategies agree |
+| `test_every_pattern_type_should_have_a_spec` | No pattern type without a spec |
+| `test_spec_label_should_match_a_pattern_label` | Spec and pattern labels agree |
+| `test_typedef_strategy_should_be_runtime_ssot` | Spec and replacer strategies agree |
 | `test_examples_should_match_patterns` | Spec examples are detected by patterns |
 | `test_counterexamples_should_not_match` | Spec counterexamples are rejected |
-| `test_faker_output_should_match_own_patterns` | Faker output is detected by patterns |
-| `test_build_patterns_replaces_hand_written` | `build_patterns()` is identical to hand-written `PATTERNS` |
+| `test_every_faker_output_should_match_scanner_pattern` | Faker output is detected by patterns |
+| `test_build_patterns_should_replace_hand_written` | `build_patterns()` is identical to hand-written `PATTERNS` |

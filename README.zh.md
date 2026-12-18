@@ -132,10 +132,12 @@ Unicode 加固：NFKC 规范化、零宽字符剥离、西里尔/希腊伪装字
 | | zh | en | ja | ko | de | uk | in | br |
 |-|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
 | 电话 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 身份证 | MOD11-2 + 15 位旧版 | SSN | My Number | RRN | Tax ID | NINO | Aadhaar | CPF/CNPJ |
-| 银行卡 | Luhn | Luhn | — | — | IBAN | — | PAN | — |
+| 身份证 | MOD11-2 + 15 位旧版 | SSN | My Number | RRN | Tax ID | NINO | Aadhaar、PAN | CPF/CNPJ |
+| 银行卡 | Luhn 卡号 | Luhn 卡号 | Luhn 卡号 | Luhn 卡号 | IBAN、Luhn 卡号 | Luhn 卡号 | Luhn 卡号 | Luhn 卡号 |
 | 人名 | HanLP | spaCy | spaCy | spaCy | spaCy | spaCy | spaCy | — |
 | 邮箱 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+卡号（Luhn）已跨语言加载、IBAN 为共享规则，所以每个语言包都能检出；PAN 是印度税号，不是银行卡号。
 
 混合使用：`lang=["zh", "en", "de"]`；提供已知人名：`names=["王一", "张三"]`。
 
@@ -259,7 +261,7 @@ echo "Call (415) 555-1234" | \
 
 ### 流式
 
-聊天会话 / 长文本分块输入用 `StreamingRedactor`（输入端）和 `StreamingRestorer`（输出端）。两者都要求**每个分块是完整的逻辑单元**（句子 / 段落 / 一轮对话）— 跨块切分的实体不处理。
+聊天会话 / 长文本分块输入用 `StreamingRedactor`（输入端）和 `StreamingRestorer`（输出端）。`StreamingRedactor` 会缓冲到句子边界后对完整前缀跑整条管线，所以跨块切分的实体也会被处理；末尾调 `flush()` 排空。`StreamingRestorer` 会扣住不完整的尾 token，任意分块边界下输出与批量 `restore()` 一致。限制（缓冲上限、opener 抬高上限后的未脱敏头部）见 `docs/known-issues.md`。
 
 ```python
 from argus_redact.streaming import StreamingRedactor, StreamingRestorer
@@ -277,7 +279,6 @@ for chunk in llm_output_stream:
 print(restorer.flush(), end="")
 ```
 
-真正的字节级流式（实体跨 chunk 边界）需要完整增量检测，已列入后续路线图。
 
 > ⚠️ 真实模式输出**不可二次 redact**（会损坏 key dict）。`redact_pseudonym_llm` 在已假名化输入上调用会抛出 `PseudonymPollutionError` — 请先调用 `restore()`。
 

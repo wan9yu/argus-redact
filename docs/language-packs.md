@@ -12,7 +12,7 @@ You can contribute any one of these independently. A pack with only regex patter
 
 | Language | Regex (Layer 1) | NER (Layer 2) | Install |
 |----------|:---------------:|:-------------:|---------|
-| **Shared** (all langs) | email, IP, age, gender, MAC, IMEI, URL token | — | core |
+| **Shared** (all langs) | email, IP, age, gender, MAC, IMEI, URL token, IBAN, credentials (OpenAI/Anthropic/AWS/GitHub keys, JWT, SSH private key) | — | core |
 | **Cross-loaded** (all langs) | payment-card number (Luhn-validated) | — | core |
 | Chinese (zh) | 20+ types (phone, ID, bank card, passport, address, medical, ...) | HanLP | `[zh]` |
 | English (en) | SSN, phone, credit card, DOB, passport, medical, ... | spaCy | `[en]` |
@@ -68,50 +68,66 @@ but unbenchmarked. Two practical consequences:
   `ja`/`ko` are only added when Hiragana/Katakana/Hangul is present.
 
 For per-language pattern details, validation rules, and test cases:
-- **Patterns:** `src/argus_redact/lang/<code>/patterns.py`
+- **Patterns (SSOT):** `crates/argus-redact-core/data/<code>.ron` — `src/argus_redact/lang/<code>/patterns.py` is only a `core_patterns(code)` reader
 - **Test fixtures:** `tests/fixtures/<code>_*.json` (executable examples with descriptions)
-- **Run tests:** `pytest tests/lang/test_<code>.py -v`
+- **Run tests:** `pytest tests/detection/lang/test_<code>.py -v`
 
 ---
 
 ## Creating a Language Pack
 
-A language pack is a Python package under `argus_redact/lang/<code>/`. Minimum structure:
+Since v0.7.1 the Layer-1 pattern data is Rust-side **SSOT**: one RON file per
+pack under `crates/argus-redact-core/data/<code>.ron`, compiled into `_core`.
+`src/argus_redact/lang/<code>/patterns.py` is a thin `core_patterns("<code>")`
+reader — do not put pattern data there. The real reference packs to copy are
+`de`, `uk`, `in` and `br` (see `data/br.ron` for the smallest complete file).
+
+A pack touches these places:
 
 ```
-argus_redact/lang/ja/
-├── __init__.py          # Pack metadata (LANG_CODE, LANG_NAME)
-├── patterns.py          # Layer 1 regex patterns
-└── ner_adapter.py       # Layer 2 NER adapter (optional)
+crates/argus-redact-core/data/<code>.ron     # Layer-1 pattern data (SSOT)
+crates/argus-redact-core/src/data.rs          # add to the lang_ron! table
+src/argus_redact/lang/<code>/__init__.py      # LANG_CODE, LANG_NAME
+src/argus_redact/lang/<code>/patterns.py      # PATTERNS = core_patterns("<code>")
+src/argus_redact/lang/<code>/ner_adapter.py   # Layer-2 NER adapter (optional)
+src/argus_redact/lang/<code>/hints.py         # kinship/command hints (optional)
+src/argus_redact/specs/<code>.py (or intl.py) # PIITypeDef registration
+tests/fixtures/<code>_patterns.json           # executable pattern examples
+tests/detection/lang/test_<code>.py           # per-pack test module
 ```
 
-### Step 1: patterns.py (Layer 1)
+### Step 1: data/<code>.ron (Layer 1)
 
-Define regex patterns for country-specific PII:
+Each entry is a `PatternData` struct (`crates/argus-redact-core/src/data.rs`):
 
-```python
-PATTERNS = [
-    {
-        "type": "my_number",                    # Entity type name
-        "label": "[マイナンバー]",                # Replacement text
-        "pattern": r"\d{4}\s?\d{4}\s?\d{4}",   # Regex
-        "validate": validate_my_number,          # Optional: reduces false positives
-        "description": "Japanese My Number",
-    },
-]
+```ron
+PatternData(
+    type_: r"my_number",
+    label: r"[マイナンバー]",
+    pattern: r"\d{4}\s?\d{4}\s?\d{4}",
+    validator: Some(r"my_number"),   // name in Rust validators.rs, optional
+    check_context: false,
+    language_neutral: false,
+    description: r"Japanese My Number",
+)
 ```
 
 **Pattern fields:**
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `type` | Yes | Entity type identifier |
-| `label` | Yes | Default replacement text for `remove` strategy |
-| `pattern` | Yes | Python regex |
-| `validate` | No | `callable(str) -> bool` — post-match validation (e.g., checksum) |
-| `check_context` | No | `bool` — enable arithmetic/context false positive filter |
-| `group` | No | Named group to extract (keyword-triggered patterns) |
+| `type_` | Yes | Entity type identifier |
+| `label` | Yes | Default replacement label for the `remove`/`category` strategy |
+| `pattern` | Yes | Rust regex (`fancy-regex`) source |
+| `validator` | No | Name of a Rust validator in `validators.rs` (checksums; built-in validators are Rust-only since v0.7.7) |
+| `group` | No | Named capture group to extract (keyword-triggered patterns) |
+| `check_context` | No | `bool` — enable arithmetic/context false-positive filter |
+| `language_neutral` | No | `bool` — cross-load into every pack (e.g. Luhn-valid cards, CPF/CNPJ) |
 | `description` | No | Human-readable description |
+
+Register the file in the `lang_ron!` table in `crates/argus-redact-core/src/data.rs`
+and rebuild the extension (`maturin develop`) so `_core.builtin_patterns("<code>")`
+returns it.
 
 ### Step 2: ner_adapter.py (Layer 2)
 
@@ -142,12 +158,19 @@ def create_adapter() -> JapaneseNERAdapter:
 
 ### Step 3: Register
 
-Add to `pyproject.toml`:
-
-```toml
-[project.optional-dependencies]
-ja = ["spacy>=3.0"]
-```
+- `src/argus_redact/glue/redact.py`: add the code to `_LANG_PATTERNS`,
+  `_LANG_DISPLAY_NAMES`, and (if you ship an adapter) `_LANG_NER_ADAPTERS`.
+- `pyproject.toml`: add an optional-dependencies extra:
+  ```toml
+  [project.optional-dependencies]
+  ja = ["spacy>=3.0"]
+  ```
+- `src/argus_redact/specs/<code>.py` (or `specs/intl.py`): register `PIITypeDef`s,
+  then run `make catalog` and `make compliance-mappings`.
+- Hints: add `lang/<code>/hints.py`, append it to
+  `pure/hints.py:_LANG_HINT_MODULES`, mirror the pools into
+  `crates/argus-redact-core/data/hints.ron`, and re-freeze
+  `tests/architecture/test_hints_data_parity.py`.
 
 ### Step 4: Test fixtures
 
@@ -169,9 +192,13 @@ Test fixtures are the specification. If the test passes, the pattern works. **No
 ## Contributing
 
 1. Fork the repository
-2. Create `argus_redact/lang/<code>/` with at minimum `patterns.py`
-3. Add test fixtures in `tests/fixtures/<code>_*.json`
-4. Add test class in `tests/lang/test_<code>.py`
-5. Submit PR
+2. Add `crates/argus-redact-core/data/<code>.ron` (and its `lang_ron!` entry) plus
+   the `lang/<code>/` metadata package (`__init__.py`, `patterns.py`, optional `hints.py`)
+3. Register the code in `glue/redact.py` + `pyproject.toml`, add `PIITypeDef`s and
+   run `make catalog` / `make compliance-mappings`
+4. Add test fixtures in `tests/fixtures/<code>_patterns.json`
+5. Add `tests/detection/lang/test_<code>.py` and run the parity guards listed in
+   `CONTRIBUTING.md` ("Add a Language Pack")
+6. Submit PR
 
 Partial packs are welcome — regex-only is useful. NER and semantic can be added later.

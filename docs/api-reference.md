@@ -146,9 +146,9 @@ print(restore(text, key, guard=False))
 - **Same entity in one call → same pseudonym.** "张三...张三" → "P-012...P-012"
 - **Different calls without key → different pseudonyms.** Fresh random codes each time.
 - **With same salt → same pseudonyms within one call.** `salt=42` makes a single `redact()` call reproducible. It is not yet a full cross-call guarantee: mask-family collision suffixes (`resolve_collision`) are resolved against whatever else is redacted in the SAME call, so the same original text redacted in two separate calls can land on different pseudonym codes if the surrounding entities differ. Reuse `key=` (batch mode) to keep codes stable across calls.
-- **Pseudonym codes are random, not sequential.** P-037 and P-012, not P-001 and P-002. The code numbers reveal nothing about entity count or order.
+- **Pseudonym codes are random, not sequential.** `P-83811` and `P-14593`, not `P-00001` and `P-00002`. The code numbers reveal nothing about entity count or order.
 - **Layers run bottom-up.** Layer 1 (regex) first, then Layer 2 (NER), then Layer 3 (semantic). Later layers don't re-detect what earlier layers already caught.
-- **Overlapping detections are deduplicated.** If regex and NER both catch the same span, the higher-confidence match wins.
+- **Overlapping detections are merged by length first.** The longer span wins; confidence only breaks ties between equal-length spans. The v0.8.4 person exception keeps the higher-layer span and re-inserts the trimmed remainder (see `docs/architecture.md`).
 
 ### Edge Cases
 
@@ -297,7 +297,7 @@ redact_pseudonym_llm(
     text: str,
     *,
     display_marker: str | None = None,
-    salt: bytes | None = None,
+    salt: int | bytes | None = None,
     lang: str | list[str] = "zh",
     mode: str = "fast",
     names: list[str] | None = None,
@@ -308,6 +308,7 @@ redact_pseudonym_llm(
     existing_key: dict[str, str] | None = None,
     reserved_names: dict[str, tuple[str, ...]] | None = None,
     strategy_overrides: dict[str, str] | None = None,
+    unified_prefix: str | None = None,
 ) -> PseudonymLLMResult
 ```
 
@@ -331,7 +332,7 @@ Detection runs **once**; the entity set feeds two replacement passes (realistic 
 
 ### Returns
 
-A frozen `PseudonymLLMResult` dataclass with four fields:
+A frozen `PseudonymLLMResult` dataclass with seven fields:
 
 | Field | Type | Purpose |
 |-------|------|---------|
@@ -339,6 +340,9 @@ A frozen `PseudonymLLMResult` dataclass with four fields:
 | `downstream_text` | `str` | Realistic reserved-range fake — feed to LLMs. |
 | `display_text` | `str` | Realistic + visible marker — safe to render to humans. |
 | `key` | `dict[str, str]` | Unified `{fake → original}` mapping. `restore()` works on **any** of the three text forms. |
+| `aliases` | `dict[str, tuple[str, ...]]` | `{fake → alternate transliterations}` for cross-language restore (v0.6.0+). |
+| `types` | `dict[str, str]` | `{fake → PII type}` (same names as `redact(with_types=True)`), covering both realistic and audit forms. |
+| `downstream_key` | `dict[str, str]` | `key` restricted to realistic fakes; thread back as `existing_key=` for cross-chunk / multi-call consistency (v0.8.2+). |
 
 ### Examples
 
@@ -433,7 +437,7 @@ custom.downstream_text  # "电话PHON-68060 地址LOCA-59624朝阳路100号"
 from argus_redact import PseudonymLLMResult
 
 # Frozen result type returned by redact_pseudonym_llm().
-# All five fields are plain attributes; mutating result.key / result.aliases
+# All seven fields are plain attributes; mutating result.key / result.aliases
 # directly mutates internal storage (the dataclass is frozen, but its dict
 # fields are not). Copy first if you need to mutate.
 
@@ -442,6 +446,8 @@ result.downstream_text  # realistic reserved-range fake — for LLM input
 result.display_text     # realistic + visible marker — for human display
 result.key              # dict[str, str]: fake → original
 result.aliases          # dict[str, tuple[str, ...]]: fake → cross-language aliases (v0.6.0+)
+result.types            # dict[str, str]: fake → PII type
+result.downstream_key   # dict[str, str]: realistic-only subset of key (v0.8.2+)
 ```
 
 ### result.aliases *(v0.6.0+)*
@@ -1131,7 +1137,7 @@ report.risk.hipaa_categories        # ("phone_numbers",)                       �
 ```python
 # Use a preset profile
 redact(text, profile="pipl")    # all types enabled
-redact(text, profile="hipaa")   # HIPAA-relevant types only
+redact(text, profile="hipaa")   # strict strategies over all detected types (v0.7.9+)
 
 # Fine-grained control
 redact(text, types=["phone", "id_number"])          # only these types

@@ -138,12 +138,12 @@ redacted form back to the original via the key dict.
 |---|:---:|---|
 | `pseudonym` | ✓ | person, organization |
 | `realistic` | ✓ | (pseudonym-llm profile) |
-| `remove` | ✓ | id_number, ssn, address, ... |
+| `remove` | ✓ | id_number, ssn, address, location, ... |
 | `keep` | ✓ | self_reference (whitelisted text only — see H6 fix) |
 | `mask` | ✗ | phone, email, bank_card |
 | `name_mask` | ✗ | (opt-in) |
 | `landline_mask` | ✗ | (opt-in) |
-| `category` | ✗ | location |
+| `category` | ✗ | (opt-in) |
 
 Mask strategies are irreversible by design: they keep some plaintext digits
 visible (`138****5678`). Use `profile="pipl"` / `"hipaa"` to override these

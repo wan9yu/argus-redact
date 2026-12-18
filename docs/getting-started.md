@@ -29,7 +29,7 @@ pip install argus-redact[serve]      # + HTTP API server
 | macOS ARM/Intel | ✓ Tested |
 | Linux x86_64 | ✓ CI (Python 3.12-3.13) |
 | Linux ARM (Raspberry Pi) | ✓ Tested |
-| Windows | Untested (encoding fixes applied) |
+| Windows | ✓ CI smoke (Python 3.12, path/encoding) |
 
 ## Core Concept
 
@@ -55,19 +55,23 @@ With core install (`pip install argus-redact`, regex only):
 ```python
 from argus_redact import redact, restore
 
-redacted, key = redact("张三的手机号是13812345678，身份证号是110101199003071234")
+redacted, key = redact(
+    "张三的手机号是13812345678，身份证号是110101199003074610",
+    salt=42,
+    mode="fast",
+)
 
 print(redacted)
-# "P-83811的手机号是138****5678，身份证号是ID-89732"
+# "P-83811的手机号是138****5678，身份证号是ID-03292"
 # 张三 IS detected — nearby phone/ID signals boost name confidence
 # id_number → per-type code (ID-NNNNN), reversible via key dict
 # phone → mask (partial digits visible), NOT reversible — see Configuration
 
 print(key)
 # {
-#     "P-042": "张三",
+#     "P-83811": "张三",
 #     "138****5678": "13812345678",
-#     "[身份证号已脱敏]": "110101199003071234",
+#     "ID-03292": "110101199003074610",
 # }
 ```
 
@@ -85,8 +89,8 @@ client = OpenAI()
 # Step 1: redact
 original = "王五和张三在星巴克讨论了去阿里面试的事，张三很紧张"
 redacted, key = redact(original)
-# "P-037和P-012在[咖啡店]讨论了去[某公司]面试的事，P-012很紧张"
-# Note: 张三 appears twice → same P-012 within this session
+# "P-83811和P-14593在[咖啡店]讨论了去[某公司]面试的事，P-14593很紧张"
+# Note: 张三 appears twice → same P-14593 within this session
 
 # Step 2: anchor this call — a fresh nonce the model will echo back
 anchor = make_anchor(key)
@@ -101,7 +105,7 @@ response = client.chat.completions.create(
     ],
 )
 llm_output = response.choices[0].message.content
-# "P-012's nervousness is normal. P-037 should help P-012
+# "P-14593's nervousness is normal. P-83811 should help P-14593
 #  prepare mock interviews for [某公司].\n<nonce>"
 
 # Step 4: restore, under the guard
@@ -117,8 +121,8 @@ The LLM never sees real names, locations, or organizations. The anchor in step 2
 Every `redact()` generates a fresh key:
 
 ```python
-_, key1 = redact("王五和张三讨论了面试")  # key1: {P-037: 王五, P-012: 张三}
-_, key2 = redact("王五和张三讨论了面试")  # key2: {P-003: 王五, P-071: 张三}
+_, key1 = redact("王五和张三讨论了面试")  # key1: {P-83811: 王五, P-14593: 张三}
+_, key2 = redact("王五和张三讨论了面试")  # key2: {P-20515: 王五, P-40218: 张三}
 ```
 
 Two calls, two completely different pseudonym sets. The cloud cannot link them. See [Security Model](security-model.md) for the full threat analysis.
@@ -133,8 +137,8 @@ text2, key = redact("张三看完后给王五回了消息", key=key)  # always c
 text3, key = redact("两人约了周五在星巴克讨论", key=key)
 
 # All three use the same pseudonyms:
-# text1: "P-037给P-012发了面试资料"
-# text2: "P-012看完后给P-037回了消息"     ← consistent
+# text1: "P-83811给P-14593发了面试资料"
+# text2: "P-14593看完后给P-83811回了消息"     ← consistent
 # text3: "两人约了周五在[咖啡店]讨论"      ← 星巴克 added to key in this call
 ```
 
@@ -168,7 +172,7 @@ Because detection is script-only, the Latin-script packs `de`/`uk`/`br`/`in` are
 
 ```python
 redacted, key = redact("张三的手机号是13812345678")    # mode="fast" implicit
-# "P-042的手机号是138****5678"
+# "P-83811的手机号是138****5678"
 # 张三 detected via L1b — "的手机号" suffix + phone proximity are strong signals
 ```
 
@@ -264,7 +268,7 @@ wipe_key(key)   # clear the key from memory when done
 
 **P and S are the deterministic guarantee; H is a heuristic and is not promoted to one.** If P or S fails, `guarded_restore()` returns the text **un-restored** (pseudonyms intact) with a `SecurityWarning` rather than raising — so check the result if your code assumes it always gets plaintext back. Pass `strict=True` to raise `RestoreGuardError` instead, on any event including H.
 
-The most common surprise: forget `prompt_anchor()`, and the model never echoes the nonce, so the guard fail-closes and your output still says `P-042`.
+The most common surprise: forget `prompt_anchor()`, and the model never echoes the nonce, so the guard fail-closes and your output still says `P-83811`.
 
 **`guard=True` is the default (v0.8.0+).** A bare `restore(text, key)` with no `anchor` now fails closed — it returns the text un-restored rather than substituting. If you genuinely want a plain, unchecked substitution — text that never went through a model, tests, offline batch work — say so explicitly with `restore(text, key, guard=False)`.
 

@@ -126,11 +126,6 @@ def _targets() -> list[tuple[Path, str, str]]:
             r"argus-redact v([0-9.]+)",
             "argus-redact v{v}",
         ),
-        (
-            _REPO / "docs/benchmark-report.md",
-            r"argus-redact v([0-9.]+) on",
-            "argus-redact v{v} on",
-        ),
     ]
 
 

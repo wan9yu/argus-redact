@@ -44,9 +44,6 @@ def fake_repo(tmp_path: Path) -> Path:
     (tmp_path / "docs" / "cli-reference.md").write_text(
         "argus-redact v0.0.0 (info)\n", encoding="utf-8"
     )
-    (tmp_path / "docs" / "benchmark-report.md").write_text(
-        "argus-redact v0.0.0 on Apple M1\n", encoding="utf-8"
-    )
     # The generated catalog header is the PII-type-count SSOT the script parses.
     (tmp_path / "docs" / "pii-types.md").write_text(
         "# PII Type Catalog\n\nTotal: 7 types\n", encoding="utf-8"
@@ -102,7 +99,6 @@ def test_sync_writes_pyproject_version_to_all_targets(fake_repo: Path):
     assert '"9.9.9"' in (fake_repo / "src/argus_redact/__init__.py").read_text(encoding="utf-8")
     assert "v9.9.9" in (fake_repo / "README.md").read_text(encoding="utf-8")
     assert "v9.9.9" in (fake_repo / "docs/cli-reference.md").read_text(encoding="utf-8")
-    assert "v9.9.9 on" in (fake_repo / "docs/benchmark-report.md").read_text(encoding="utf-8")
     cargo = (fake_repo / "Cargo.toml").read_text(encoding="utf-8")
     assert 'version      = "9.9.9"' in cargo, "workspace version not synced (alignment preserved)"
     assert 'rust-version = "1.85"' in cargo, "rust-version must not be rewritten"

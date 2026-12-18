@@ -202,7 +202,7 @@ salt-keyed masking is planned for a future release.
 - Enable full-disk encryption
 
 ### Enterprise
-- Define a config that over-redacts (lower `min_confidence`)
+- Define a config that over-redacts (e.g. set extra types to `strategy: "remove"`)
 - Audit redacted output before sending to cloud
 - Use key file paths on encrypted volumes
 - Automate key deletion (e.g., `&& rm key.json` in pipeline)

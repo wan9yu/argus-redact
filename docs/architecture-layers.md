@@ -101,7 +101,7 @@ These are **out of scope** for the primitive — by design, forever:
 **Contract stable ≠ capability frozen.** Post-1.0, the primitive will continue
 to deepen on these axes (without breaking signatures):
 
-- PII type registry expansion (current: 56 → planned: 80+ as new regions and
+- PII type registry expansion (current: 78 → planned: 80+ as new regions and
   threats are added)
 - Language packs (current: 8 → planned: 12+)
 - Cryptographic primitives (post-quantum readiness, KDF evolution as standards
@@ -121,11 +121,12 @@ API. The library gets better.
 
 ## Layer 2: Compose — best-effort LLM round-trip helpers
 
-The compose layer lives in `argus_redact.compose.*` (formalization in progress
-toward v0.7). It provides **opt-in helpers** that wrap the primitive to address
-common LLM round-trip pain points the primitive cannot solve by design.
+The compose layer lives in `argus_redact.compose.*` (shipped since v0.6.9; moved
+from the former `glue` helpers). It provides **opt-in helpers** that wrap the
+primitive to address common LLM round-trip pain points the primitive cannot
+solve by design.
 
-### Examples (v0.7 candidates)
+### Examples
 
 - `compose.prompt_anchor(key, lang) -> str` — generate a system-prompt
   addendum that explicitly asks the LLM not to abbreviate, retitle, or
@@ -135,9 +136,8 @@ common LLM round-trip pain points the primitive cannot solve by design.
   composite aliases (e.g., `张先生` → `黄先生` when key has `张三` → `黄芳`).
   Conservative: only composite forms, no bare surname (to avoid false-positive
   restoration on common characters).
-- `redact_pseudonym_llm(...)` — three-form output (audit / downstream /
-  display) already in `argus_redact.streaming`-adjacent module; will move to
-  `compose` namespace.
+- `redact_pseudonym_llm(...)` — shipped three-form output (audit / downstream /
+  display) from `argus_redact.glue.redact_pseudonym_llm`.
 - `StreamingRedactor` / `StreamingRestorer` — sentence-buffered streaming,
   already shipped.
 

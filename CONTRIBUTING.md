@@ -42,13 +42,14 @@ cargo test -p argus-redact-core
 
 ### Workspace layout & build notes
 
-argus-redact is a Cargo workspace with two crates:
+argus-redact is a Cargo workspace with three crates:
 
 - `crates/argus-redact-core/` — pure Rust algorithms (no PyO3). Published to crates.io.
 - `crates/argus-redact-py/` — the PyO3 binding (`_core` extension → the wheel).
   `publish = false`.
+- `crates/argus-redact-wasm/` — the browser wasm build (`demo/`). `publish = false`.
 
-The core and binding share one version (lockstep) declared in the workspace
+The three crates share one version (lockstep) declared in the workspace
 `Cargo.toml`. `maturin develop` (with the `python-source = "src"` layout) rebuilds
 `src/argus_redact/_core.*.so` in place.
 
@@ -64,23 +65,29 @@ The core and binding share one version (lockstep) declared in the workspace
 
 ### Add a Language Pack (easiest)
 
-Each language pack is a Python file with regex patterns. Example — adding Brazilian PII:
+Layer-1 pattern data is Rust-side SSOT since v0.7.1: one RON file per pack,
+compiled into `_core`. `lang/<code>/patterns.py` is only a `core_patterns(code)`
+reader. The reference packs to copy are `de`, `uk`, `in`, `br` (`data/br.ron` is
+the smallest). Full guide: [docs/language-packs.md](docs/language-packs.md#creating-a-language-pack).
 
-1. Create `src/argus_redact/lang/br/patterns.py`:
-```python
-PATTERNS = [
-    {
-        "type": "cpf",
-        "label": "[CPF]",
-        "pattern": r"\d{3}\.\d{3}\.\d{3}-\d{2}",
-        "description": "Brazilian CPF number",
-    },
-]
-```
-2. Create `src/argus_redact/lang/br/__init__.py`
-3. Register in `src/argus_redact/glue/redact.py` (`_LANG_PATTERNS`)
-4. Add test fixtures in `tests/fixtures/br_patterns.json`
-5. Add test in `tests/lang/test_br.py`
+1. Add `crates/argus-redact-core/data/<code>.ron` (`PatternData` entries — see
+   `data/br.ron`) and register it in the `lang_ron!` table in
+   `crates/argus-redact-core/src/data.rs`. A checksummed pattern names a validator
+   in `crates/argus-redact-core/src/validators.rs` (built-in validators are
+   Rust-only since v0.7.7).
+2. Add `src/argus_redact/lang/<code>/__init__.py` (`LANG_CODE`, `LANG_NAME`) and
+   `patterns.py` with `PATTERNS = core_patterns("<code>")` (optional
+   `ner_adapter.py` / `hints.py`).
+3. Register in `src/argus_redact/glue/redact.py`: `_LANG_PATTERNS`,
+   `_LANG_DISPLAY_NAMES`, and `_LANG_NER_ADAPTERS` if you ship an adapter; add the
+   optional-dependencies extra in `pyproject.toml`.
+4. Register `PIITypeDef`s in `src/argus_redact/specs/<code>.py` (or `intl.py`) and
+   run `make catalog` + `make compliance-mappings`.
+5. Add `tests/fixtures/<code>_patterns.json` and
+   `tests/detection/lang/test_<code>.py`; rebuild with `maturin develop` and run
+   the parity guards: `tests/architecture/test_lang_claims_parity.py`,
+   `tests/core/test_default_strategy_lang_parity.py`,
+   `tests/specs/test_typeinfo_drift_guard.py`.
 
 ### Add Test Scenarios
 
@@ -124,11 +131,12 @@ Pushing a version tag triggers GitHub Actions to publish everywhere automaticall
 ### Steps
 
 ```bash
-# 1. Bump version in two files
-#    - pyproject.toml:   version = "0.x.x"
-#    - src/argus_redact/__init__.py:  __version__ = "0.x.x"
-#    - Update version references in: README.md, docs/benchmark-report.md,
-#      docs/cli-reference.md, docs/known-issues.md, tests/cli/test_cli.py
+# 1. Bump the version in pyproject.toml only, then propagate it:
+#    make sync-docs-version rewrites __init__.py, Cargo.toml (workspace version),
+#    the pyo3 crate pin, README.md, README.zh.md, docs/cli-reference.md and demo strings.
+#    Add the top CHANGELOG entry yourself.
+make sync-docs-version
+make changelog-version-check
 
 # 2. Commit
 git commit -am "release: v0.x.x — summary"
@@ -137,13 +145,14 @@ git commit -am "release: v0.x.x — summary"
 make release
 ```
 
-`make release` reads the version from `__init__.py`, creates a git tag, and pushes. GitHub Actions (`.github/workflows/release.yml`) then:
+`make release` reads the version from `pyproject.toml`, creates a git tag, and pushes. GitHub Actions (`.github/workflows/release.yml`) then:
 
-1. Runs tests
-2. Builds the package
+1. Runs preflight (tag == pyproject == CHANGELOG top) + the full test suite
+2. Builds wheels (Python 3.12/3.13 × 7 platforms) and the sdist
 3. Publishes to **PyPI** (trusted publishing)
 4. Creates a **GitHub Release** with auto-generated notes
-5. Deploys the **HF Space** (`demo/` folder)
+5. Publishes `argus-redact-core` to **crates.io**
+6. Deploys the **HF Space** (`demo/` folder)
 
 ### One-time setup (already done)
 
@@ -187,7 +196,7 @@ src/argus_redact/
 ├── specs/          # PII type registry (single source of truth)
 │   ├── registry.py     # PIITypeDef + global registry
 │   ├── zh.py           # Chinese PII type definitions
-│   └── fakers_zh.py    # Fake data generators (canonical data pools)
+│   └── _gen_ron.py     # generates the Rust data/*.ron tables from specs
 ├── integrations/   # Framework adapters
 └── cli/            # CLI commands
 ```

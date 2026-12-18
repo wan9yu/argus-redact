@@ -151,10 +151,12 @@ Combine argus-redact with audit logging, rate limiting, and upstream policy — 
 | | zh | en | ja | ko | de | uk | in | br |
 |-|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
 | Phone | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| National ID | MOD11-2 + 15位旧版 | SSN | My Number | RRN | Tax ID | NINO | Aadhaar | CPF/CNPJ |
-| Bank/Card | Luhn | Luhn | — | — | IBAN | — | PAN | — |
+| National ID | MOD11-2 + 15位旧版 | SSN | My Number | RRN | Tax ID | NINO | Aadhaar, PAN | CPF/CNPJ |
+| Bank/Card | Luhn card | Luhn card | Luhn card | Luhn card | IBAN, Luhn card | Luhn card | Luhn card | Luhn card |
 | Person names | HanLP | spaCy | spaCy | spaCy | spaCy | spaCy | spaCy | — |
 | Email | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+
+Card numbers (Luhn) are cross-loaded and IBAN is shared, so both are detected in every pack; PAN is India's tax ID, not a card.
 
 Mix freely: `lang=["zh", "en", "de"]`. Pass known names: `names=["王一", "张三"]`.
 
@@ -182,7 +184,7 @@ Pre-built wheels for all major platforms — no Rust toolchain needed to install
 ✓ Linux aarch64 (Raspberry Pi + Alpine ARM)
 ✓ macOS (Apple Silicon + Intel)
 ✓ Windows x64
-× Python 3.12 / 3.13
+✓ Python 3.12 / 3.13
 ```
 
 **Detection accuracy** (measured at **v0.7.16** — Layer-1 detection has changed since; see [benchmark-report](docs/benchmark-report.md) for currency)
@@ -289,7 +291,7 @@ echo "Call (415) 555-1234" | \
 
 ### Streaming
 
-For chat sessions or long-form input where text arrives in chunks, use `StreamingRedactor` (input side) and `StreamingRestorer` (output side). Both require **complete logical units** per chunk (sentence / paragraph / turn) — entities split across chunk boundaries are not handled.
+For chat sessions or long-form input where text arrives in chunks, use `StreamingRedactor` (input side) and `StreamingRestorer` (output side). `StreamingRedactor` buffers to a sentence boundary and runs the full pipeline on the completed prefix, so entities split across chunks are handled; call `flush()` to drain the tail. `StreamingRestorer` holds back a partial-token tail, so its output matches a batch `restore()` at any chunk boundary. Limits (buffer cap, the unredacted head past a raised opener ceiling) are in `docs/known-issues.md`.
 
 ```python
 from argus_redact.streaming import StreamingRedactor, StreamingRestorer
@@ -309,7 +311,6 @@ for chunk in llm_output_stream:
 print(restorer.flush(), end="")
 ```
 
-True byte-level streaming (entities crossing chunk boundaries) needs full incremental detection and is roadmapped for a later release.
 
 > ⚠️ Realistic-mode output **must not be re-redacted** (it would corrupt the key dict). `redact_pseudonym_llm` will raise `PseudonymPollutionError` if called on already-faked input — call `restore()` first.
 

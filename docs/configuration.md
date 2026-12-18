@@ -115,7 +115,7 @@ those names implied is controlled elsewhere:
 
 - **Which layers run** → the `mode=` argument (`"fast"` / `"ner"` / `"auto"`).
 - **NER / semantic model** → `mode=` plus the `OLLAMA_MODEL` / `OLLAMA_HOST` env vars.
-- **Confidence floor** → the top-level `min_confidence=` argument to `redact()`.
+- **NER confidence floor** → not a user knob: it is hint-driven via `pure/hints.get_ner_min_confidence`. For higher-recall NER use `mode="ner"` or `mode="auto"`.
 - **Unified prefix / language / salt** → the `unified_prefix=`, `lang=`, `salt=` args.
 - **Fixed vs per-session pseudonyms** → persist and reuse `key=`; a reused key gives the
   same code for the same value. There is no `rotation` key. `redact_json` accepts this
@@ -132,9 +132,9 @@ those names implied is controlled elsewhere:
 Replace with a random code. Codes are stable within a call; reuse a persisted `key=` to keep them stable across calls, or start fresh for new codes.
 
 ```
-Input:  "张三和李四在聊天"
-Output: "P-037和P-012在聊天"     (fresh key)
-Output: "P-003和P-071在聊天"     (a different fresh key)
+Input:  "张三和李四在聊天"       (with names=["张三","李四"])
+Output: "P-83811和P-14593在聊天"  (fresh key)
+Output: "P-20515和P-40218在聊天"  (a different fresh key)
 ```
 
 | Option | Type | Default | Description |
@@ -148,8 +148,8 @@ Output: "P-003和P-071在聊天"     (a different fresh key)
 Replace with a category label. The original is mapped to its semantic category.
 
 ```
-Input:  "在星巴克中关村店讨论"
-Output: "在[LOCATION]讨论"
+Input:  "我住在朝阳区"            (config: location → category)
+Output: "我住在[LOCATION]"
 ```
 
 | Option | Type | Default | Description |
@@ -176,20 +176,22 @@ The mask character is always `*`. Email uses a built-in shape (`local[0]` + `***
 
 ### remove
 
-Replace entirely with a label.
+Replace with a per-type reversible code (`ID-NNNNN`) by default, or with a literal
+label when you set `replacement`.
 
 ```
-Input:  "身份证号110101199003071234"
-Output: "身份证号[身份证号已脱敏]"
+Input:  "身份证号110101199003074610"
+Output: "身份证号ID-03292"
 
-# Multiple same-type entities get numbered suffixes:
-Input:  "张三的身份证110101199003071234，李四的身份证220102198805061234"
-Output: "...身份证[身份证号已脱敏]，...身份证[身份证号已脱敏①]"
+# With a literal replacement, collisions get numbered suffixes (①②…):
+config={"id_number": {"replacement": "[ID]"}}
+Input:  "张三的身份证110101199003074610，李四的身份证11010519491231002X"
+Output: "...身份证[ID]，...身份证[ID]①"
 ```
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `replacement` | `str` | `"[REDACTED]"` | The replacement label. Collision suffix (①②③) is appended automatically when multiple entities produce the same label. |
+| `replacement` | `str` | per-type code (`TYPE-NNNNN`) | Override with a literal label. Collision suffix (①②③) is appended automatically when multiple entities produce the same label. |
 
 ---
 
@@ -199,16 +201,19 @@ When no config file is provided, these defaults are used:
 
 | Entity Type | Strategy | Details |
 |------------|----------|---------|
-| `person` | `pseudonym` | prefix `P` |
-| `location` | `category` | label `"[LOCATION]"` |
-| `organization` | `pseudonym` | prefix `O` |
-| `phone` | `mask` | Show first 3 + last 4 |
-| `id_number` | `remove` | `"[身份证号已脱敏]"` |
-| `email` | `mask` | Preserve domain |
-| `bank_card` | `mask` | Show first 4 + last 4 |
-| `address` | `remove` | `"[地址已脱敏]"` |
-| `date_of_birth` | `remove` | `"[出生日期已脱敏]"` |
-| *(other)* | `remove` | `"[REDACTED]"` |
+| `person` | `pseudonym` | prefix `P` → `P-NNNNN` |
+| `location` | `remove` | prefix `LOCA` → `LOCA-NNNNN` (`category` is opt-in, label `[LOCATION]`) |
+| `organization` | `pseudonym` | prefix `O` → `O-NNNNN` |
+| `phone` | `mask` | Show first 3 + last 4 (`138****5678`) |
+| `id_number` | `remove` | prefix `ID` → `ID-NNNNN` |
+| `email` | `mask` | `local[0] + *** + @domain` |
+| `bank_card` | `mask` | Show first 6 + last 4 |
+| `address` | `remove` | prefix `ADDR` → `ADDR-NNNNN` |
+| `date_of_birth` | `remove` | prefix `DOB` → `DOB-NNNNN` |
+| *(other)* | `remove` | prefix `TYPE[:4]` → `TYPE-NNNNN` |
+
+A literal `"[REDACTED]"` label only appears when you configure a `replacement`
+or when an unknown strategy falls back.
 
 ---
 

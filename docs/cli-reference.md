@@ -152,6 +152,8 @@ argus-redact restore [input] [options]
 |------|-------|---------|-------------|
 | `-k, --key` | | *(required)* | Path to key file. |
 | `-o, --output` | | stdout | Output file for restored text. |
+| `--aliases` | | *(none)* | JSON sidecar `{fake: [alias, ...]}` for alternate transliterations. |
+| `--display-marker` | | *(none)* | Marker (e.g. `ⓕ`) stripped from the text before lookup. |
 
 ### Examples
 
@@ -202,19 +204,19 @@ argus-redact info
 argus-redact v0.8.23
 
 Languages:
-  zh  Chinese    regex (14+ patterns) + NER
-  en  English    regex (5 patterns) + NER
-  ja  Japanese   regex (4 patterns) + NER
-  ko  Korean     regex (4 patterns) + NER
-  de  German     regex (4 patterns) + NER
-  uk  British    regex (5 patterns) + NER
-  in  Indian     regex (4 patterns) + NER
-  br  Brazilian  regex (3 patterns)
+  zh  Chinese              regex (55 patterns) + NER
+  en  English              regex (34 patterns) + NER
+  ja  Japanese             regex (19 patterns) + NER
+  ko  Korean               regex (19 patterns) + NER
+  de  German               regex (18 patterns) + NER
+  uk  British English      regex (20 patterns) + NER
+  in  Indian               regex (19 patterns) + NER
+  br  Brazilian Portuguese regex (19 patterns)
 
 Layers:
   1 Pattern (regex)       ✓
   2 Entity (NER)          ✓
-  3 Semantic (Ollama)     ✓
+  3 Semantic (Ollama)     requests installed (endpoint not probed)
 ```
 
 ---
@@ -253,6 +255,7 @@ argus-redact serve --port 9000        # custom port
 |------|---------|-------------|
 | `--host` | `127.0.0.1` | Bind address (localhost only; use `--host 0.0.0.0` to expose) |
 | `--port` | `8000` | Port number |
+| `--insecure` | `false` | Run without `ARGUS_API_KEY` auth (local development only; emits a `SecurityWarning`). |
 
 ### Endpoints
 
@@ -433,6 +436,10 @@ All commands use the same exit codes:
 | `ARGUS_PERF_LOG` | *(unset)* | Path to JSONL file for performance telemetry |
 | `ARGUS_PERF_SLOW_MS` | `50` | Slow call threshold (ms), always logged |
 | `ARGUS_PERF_SAMPLE` | `0.01` | Sampling rate for fast calls (0.0-1.0) |
+| `ARGUS_REDACT_PSEUDONYM_SALT` | *(unset)* | Cross-process salt for realistic pseudonyms (caller-explicit `salt=` wins). |
+| `ARGUS_ALLOW_REMOTE_OLLAMA` | *(unset)* | Set `1` to allow a non-loopback `OLLAMA_HOST` (Layer-3 sends pre-redaction text; refused otherwise). |
+| `OLLAMA_MODEL` | `qwen3:8b` | Layer-3 Ollama model name. |
+| `OLLAMA_HOST` | `http://localhost:11434` | Layer-3 Ollama endpoint (non-loopback requires `ARGUS_ALLOW_REMOTE_OLLAMA=1`). |
 
 ---
 
