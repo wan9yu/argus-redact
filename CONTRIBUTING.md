@@ -103,10 +103,12 @@ See [Benchmarks](tests/benchmark/README.md) for details and existing adapters.
 ### Add a Framework Integration
 
 We have LangChain, LlamaIndex, FastAPI, Presidio, MCP. Missing:
-- Dify plugin
-- FastGPT plugin
 - CrewAI tool
 - Haystack pipeline
+
+Workflow platforms such as Dify and FastGPT need no in-repo adapter: point them at
+the MCP server or the HTTP API — see
+[Workflow platforms](docs/integration-frameworks.md#workflow-platforms-dify-fastgpt).
 
 ## Development Workflow
 

@@ -363,6 +363,55 @@ An expired or unknown `key_token` is an error, not a silent no-op: re-run `redac
 
 ---
 
+## Workflow platforms (Dify, FastGPT)
+
+This repository does not ship a platform-specific Dify or FastGPT plugin. Both
+platforms can reach argus-redact through one of two generic interfaces; pick the
+one whose precondition your platform meets.
+
+### Option A — MCP server (when the platform can launch a stdio MCP server)
+
+`python -m argus_redact.integrations.mcp_server` is a **stdio** MCP server (see
+[MCP server](#mcp-server) above). Use this path only if your platform can spawn a
+local stdio MCP process. The key never enters the model context: `redact`
+returns a `key_token` plus an `anchor_prompt` that must go into the LLM system
+prompt.
+
+### Option B — HTTP API
+
+Requires `pip install argus-redact[serve]`. Start the server with an API key:
+
+```bash
+export ARGUS_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+argus-redact serve --host 0.0.0.0 --port 8000
+```
+
+`serve` refuses to start without `ARGUS_API_KEY` unless `--insecure` is passed
+(local development only; it emits a `SecurityWarning`). The default bind is
+`127.0.0.1`, so a container must pass `--host 0.0.0.0`. Every request needs
+`Authorization: Bearer $ARGUS_API_KEY`.
+
+1. `POST /redact` with `{"text": ...}` returns **only** `{"redacted", "key"}`
+   (plus `details` when requested). There is no anchor in the response.
+2. Keep `key` out of the model and out of platform variables/run logs: it maps
+   pseudonyms back to the original PII in plaintext.
+3. Mint a per-call anchor yourself:
+   `{"nonce": <at least 16 characters, e.g. secrets.token_hex(16)>,
+   "scope": [<the pseudonyms — the keys of key>]}`. Put an instruction in the
+   LLM system prompt telling the model to echo the nonce on its own line (or as
+   its final token); `/restore` checks for it.
+4. `POST /restore` with `{"text": <model reply>, "key": key, "anchor": anchor}`.
+
+`/restore` is guard-by-default: a request without `anchor` fails closed and
+returns the text un-restored. `"guard": false` disables the provenance and
+scope checks and is only appropriate for text that never left your process —
+do not use it on a reply that came back from an LLM.
+
+Option B keeps the plaintext `key` inside the workflow platform; prefer
+Option A where it is available.
+
+---
+
 ## General Integration Pattern
 
 For any framework not listed above, use the guard flow: redact → build prompt with the nonce-echo addendum → LLM → guarded restore.
