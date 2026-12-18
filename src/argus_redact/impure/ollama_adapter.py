@@ -176,7 +176,14 @@ class OllamaAdapter(SemanticAdapter):
                     # defeating the whole point of the loopback check above. Do not
                     # drop this as "redundant" with that check; it is what makes the
                     # check actually binding.
-                    proxies={"http": None, "https": None},
+                    #
+                    # Empty strings, not None: requests' merge_setting() drops
+                    # None-valued proxy keys, and merge_environment_settings()
+                    # setdefaults the env proxies (including ALL_PROXY) BEFORE that
+                    # drop — so {"http": None, "https": None} still lets an ambient
+                    # ALL_PROXY through. An explicit "" wins the setdefault and is
+                    # falsy in select_proxy(), so nothing is routed.
+                    proxies={"http": "", "https": "", "all": ""},
                 )
                 if resp.status_code == 200:
                     return resp

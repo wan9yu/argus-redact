@@ -90,3 +90,41 @@ def test_ollama_call_should_not_log_raw_prompt_when_response_status_is_non_200(c
     assert secret not in caplog.text
     assert "13800138000" not in caplog.text
     assert "文本：" not in caplog.text  # the prompt-prefix marker must not leak either
+
+
+def test_ollama_call_should_not_be_routed_through_an_ambient_all_proxy(monkeypatch):
+    """ALL_PROXY must not defeat the loopback guard.
+
+    requests.merge_environment_settings() setdefaults env proxies (including
+    ``all`` from ALL_PROXY) before merge_setting() strips None keys, so the old
+    ``{"http": None, "https": None}`` still let ALL_PROXY route the request.
+    Simulate a Linux-like env (no system localhost bypass) and assert the proxies
+    passed to post() select no proxy.
+    """
+    import requests.sessions
+    from requests.utils import select_proxy
+
+    monkeypatch.setattr(
+        requests.sessions,
+        "get_environ_proxies",
+        lambda url, no_proxy=None: {
+            "http": "http://proxy.invalid:3128",
+            "https": "http://proxy.invalid:3128",
+            "all": "http://proxy.invalid:3128",
+        },
+    )
+    seen = {}
+    fake_response = Mock(status_code=200)
+    fake_response.json.return_value = {"response": "[]"}
+
+    def fake_post(url, **kwargs):
+        session = requests.Session()
+        merged = session.merge_environment_settings(url, dict(kwargs["proxies"]), None, None, None)
+        seen["proxy"] = select_proxy(url, merged["proxies"])
+        return fake_response
+
+    monkeypatch.setattr("argus_redact.impure.ollama_adapter.requests.post", fake_post)
+    adapter = OllamaAdapter(base_url="http://127.0.0.1:11434")
+    adapter._call_ollama("hello 13800138000")
+
+    assert seen["proxy"] in (None, "")
