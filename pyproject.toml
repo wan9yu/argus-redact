@@ -105,3 +105,8 @@ pytest_add_cli_args = [
     "--deselect", "tests/core/test_redact.py::TestRedactWithNER",
     "--deselect", "tests/core/test_redact.py::TestRedactWithSemantic",
 ]
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"

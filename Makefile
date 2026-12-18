@@ -15,6 +15,7 @@ cov:
 lint:
 	ruff check src/ tests/
 	ruff format --check src/ tests/
+	command -v pyright >/dev/null 2>&1 && pyright --pythonpath "$$(python -c 'import sys; print(sys.executable)')" || npx --yes pyright@1.1.414 --pythonpath "$$(python -c 'import sys; print(sys.executable)')"
 
 format:
 	ruff format src/ tests/
