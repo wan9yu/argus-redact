@@ -496,7 +496,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main():
+def main(argv: list[str] | None = None):
     # Force UTF-8 on stdout/stderr so CJK output / error messages don't crash
     # under Windows cp1252 default. _read_input / _write_output bypass these
     # for stdin/stdout binary paths, but `print(..., file=sys.stderr)` and
@@ -506,7 +506,10 @@ def main():
             stream.reconfigure(encoding="utf-8", errors="replace")
 
     parser = _build_parser()
-    args = parser.parse_args()
+    # argv is optional so tests can call main([...]) in-process; argparse reads
+    # sys.argv[1:] when it is None, which is how the console entry point and
+    # `python -m` call it.
+    args = parser.parse_args(argv)
     args.func(args)
 
 
