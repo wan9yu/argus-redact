@@ -315,11 +315,11 @@ class TestRestoreErrors:
 
     def test_should_raise_type_error_when_key_is_int(self):
         with pytest.raises(TypeError):
-            restore("text", 123, guard=False)
+            restore("text", 123, guard=False)  # pyright: ignore[reportArgumentType]  # intentional: asserts runtime TypeError
 
     def test_should_raise_type_error_when_key_is_none(self):
         with pytest.raises(TypeError):
-            restore("text", None, guard=False)
+            restore("text", None, guard=False)  # pyright: ignore[reportArgumentType]  # intentional: asserts runtime TypeError
 
 
 class TestRestoreAutoDetectsMarkers:
@@ -431,7 +431,7 @@ class TestRestoreKeyFileLoadIsGlueOnly:
         from argus_redact.pure.restore import restore as _pure_restore
 
         with pytest.raises(TypeError):
-            _pure_restore("text", "key.json")
+            _pure_restore("text", "key.json")  # pyright: ignore[reportArgumentType]  # intentional: str is not a path in the pure layer
 
     def test_public_restore_should_load_key_from_file_path(self, tmp_path):
         import json

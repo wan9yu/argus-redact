@@ -68,11 +68,11 @@ class TestValidateConfigNonDict:
         """(c) a non-dict config raises a TypeError naming `config`, not an
         AttributeError from inside `.items()`."""
         with pytest.raises(TypeError, match="config"):
-            redact("call 13800138000", lang="zh", config=[("phone", {})])
+            redact("call 13800138000", lang="zh", config=[("phone", {})])  # pyright: ignore[reportArgumentType, reportCallIssue]  # intentional: asserts runtime TypeError
 
     def test_redact_should_not_raise_attributeerror_when_config_is_not_a_dict(self):
         try:
-            redact("call 13800138000", lang="zh", config=[("phone", {})])
+            redact("call 13800138000", lang="zh", config=[("phone", {})])  # pyright: ignore[reportArgumentType, reportCallIssue]  # intentional: asserts runtime TypeError
         except AttributeError:
             pytest.fail("non-dict config raised AttributeError instead of TypeError")
         except TypeError:

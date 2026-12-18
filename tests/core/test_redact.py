@@ -683,7 +683,7 @@ class TestRedactCredentialOverlap:
 class TestRedactTypeErrors:
     def test_should_raise_type_error_when_text_is_not_string(self):
         with pytest.raises(TypeError):
-            redact(123)
+            redact(123)  # pyright: ignore[reportArgumentType, reportCallIssue]  # intentional: asserts runtime TypeError
 
 
 class TestPreDetectedMergeAndFilter:
