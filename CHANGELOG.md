@@ -23,6 +23,8 @@ strategies, the `fast` / `ner` / `auto` modes — is unchanged.
 ### Changed
 
 - Pre-built wheels now cover Python 3.12 / 3.13 (7 platform legs, 14 wheels, down from 28).
+- macOS wheels are built on the `macos-15` runner (GitHub retired the `macos-14` image on
+  2026-11-02; jobs on it fail before any step runs). Same 7 platform legs.
 - `ruff` targets `py312`; the `tomllib` availability guard in the declared-dependency drift
   test is gone (stdlib from 3.11).
 
