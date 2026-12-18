@@ -15,6 +15,8 @@ Known limitations (out of scope per docs/architecture-layers.md §Layer 2):
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from argus_redact._core_loader import _core
 from argus_redact.pure.lang_detect import detect_languages
 
@@ -103,7 +105,9 @@ def _detect_name_lang(name: str) -> str:
     return "zh" if "zh" in detected else "en"
 
 
-def _titles_and_extract(lang_code: str) -> tuple[tuple[str, ...], object]:
+def _titles_and_extract(
+    lang_code: str,
+) -> tuple[tuple[str, ...], Callable[[str], str | None]]:
     """Resolve the (titles, surname-extractor) pair for a lang code. Unknown
     codes fall back to en, matching the documented explicit-lang contract."""
     if lang_code == "zh":
@@ -160,7 +164,7 @@ def expand_aliases(key: dict, lang: str | None = None) -> dict:
     # Emitting it would silently bind the alias to the first-iterated Person = a
     # confident wrong-identity restore. Surnames are extracted with each Person's OWN
     # extractor, so a zh surname and an en surname never spuriously collide.
-    person_config: dict[str, tuple[str, tuple[str, ...], str]] = {}
+    person_config: dict[str, tuple[str, tuple[str, ...], str | None]] = {}
     surname_originals: dict[str, set[str]] = {}
     for pseudonym, original in key.items():
         if not pseudonym.startswith("P-"):

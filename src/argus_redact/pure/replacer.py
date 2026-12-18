@@ -611,7 +611,7 @@ def _build_type_info(
         if ti["strategy"] != "realistic":
             continue
         resolved = _resolve_realistic_faker(etype, langs)
-        if resolved is not None and resolved[0] == "custom":
+        if resolved is not None and resolved[0] == "custom" and callable(resolved[1]):
             ti["faker_name"] = None
             ti["custom_faker"] = True
             custom_fakers[etype] = resolved[1]

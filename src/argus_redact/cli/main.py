@@ -239,10 +239,12 @@ def cmd_restore(args):
 
     key = _load_key_file(key_path, args.key)
 
-    aliases = None
+    aliases: dict[str, tuple[str, ...]] | None = None
     aliases_arg = getattr(args, "aliases", None)
     if aliases_arg:
-        aliases = _load_aliases_file(Path(aliases_arg), aliases_arg)
+        aliases = {
+            k: tuple(v) for k, v in _load_aliases_file(Path(aliases_arg), aliases_arg).items()
+        }
 
     display_marker = getattr(args, "display_marker", None)
 
@@ -254,6 +256,9 @@ def cmd_restore(args):
     except (ValueError, TypeError) as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
+
+    if not isinstance(restored, str):
+        raise TypeError("internal: restore(detailed=False) did not return a str")
 
     # Restored output is deanonymized PII — at least as sensitive as the key
     # file, so it gets the same 0o600 mode rather than the world-readable
@@ -307,19 +312,23 @@ def cmd_assess(args):
         report=True,
     )
 
+    risk = report.risk
+    if risk is None:
+        raise RuntimeError("internal: report=True did not populate report.risk")
+
     data = {
         # `summary` and `compliance` are the human-facing rollup this command has
         # always printed; they stay byte-identical. `risk` below is the full
         # projection, matching the HTTP and MCP faces.
         "summary": {
-            "risk_score": report.risk.score,
-            "risk_level": report.risk.level,
+            "risk_score": risk.score,
+            "risk_level": risk.level,
             "entities_detected": len(report.entities),
         },
         "compliance": {
-            "pipl_articles": list(report.risk.pipl_articles),
+            "pipl_articles": list(risk.pipl_articles),
         },
-        "risk": risk_payload(report.risk),
+        "risk": risk_payload(risk),
         "entities": list(report.entities),
         "stats": report.stats,
         **common_report_fields(report),
@@ -353,7 +362,8 @@ def cmd_setup(args):
                 import hanlp
 
                 print("  Downloading HanLP MSRA NER model...")
-                hanlp.load(hanlp.pretrained.mtl.CLOSE_TOK_POS_NER_SRL_DEP_SDP_CON_ELECTRA_BASE_ZH)
+                pretrained = getattr(hanlp, "pretrained")
+                hanlp.load(pretrained.mtl.CLOSE_TOK_POS_NER_SRL_DEP_SDP_CON_ELECTRA_BASE_ZH)
                 print("  Done.")
             elif code in ("en", "ja", "ko", "de", "uk", "in"):
                 import spacy
@@ -372,7 +382,7 @@ def cmd_setup(args):
                     spacy.load(model)
                     print(f"  {model} already installed.")
                 except OSError:
-                    from spacy.cli import download
+                    from spacy.cli import download  # pyright: ignore[reportPrivateImportUsage]
 
                     download(model)
                     print("  Done.")
@@ -502,8 +512,9 @@ def main(argv: list[str] | None = None):
     # for stdin/stdout binary paths, but `print(..., file=sys.stderr)` and
     # CLI subcommands using `print()` rely on the configured encoding.
     for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            reconfigure(encoding="utf-8", errors="replace")
 
     parser = _build_parser()
     # argv is optional so tests can call main([...]) in-process; argparse reads

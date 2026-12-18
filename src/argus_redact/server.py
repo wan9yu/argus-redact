@@ -187,7 +187,7 @@ class _ServerBusy(Exception):
 # exception's own text" (the two 503s carry a fixed, PII-free message); the others use
 # a fixed body. App-level exceptions (ValueError / TypeError / RestoreGuardError) are
 # NOT here — each handler maps those itself, after this shared arm.
-_SCAN_CONTROL_RESPONSES: dict[type, tuple[int, str | None]] = {
+_SCAN_CONTROL_RESPONSES: dict[type[BaseException], tuple[int, str | None]] = {
     _ScanTimeout: (504, "request timed out: the scan exceeded the server time limit"),
     ScanAborted: (504, "request cancelled: the scan was aborted before it completed"),
     _ClientDisconnected: (499, "client disconnected before the scan completed"),
@@ -389,6 +389,9 @@ async def _run_scan(request, fn, *, cancellable):
 
     done = anyio.Event()
     holder: dict[str, Any] = {}
+    limiter = _scan_limiter
+    if limiter is None:
+        raise _ServerNotReady("scan limiter is unavailable (starlette/anyio missing)")
 
     async def _worker() -> None:
         global _admitted_scans
@@ -398,7 +401,7 @@ async def _run_scan(request, fn, *, cancellable):
             # thread completion — even when the scan raises. Do NOT move the
             # acquire/release out of the worker or bypass the context manager, or
             # a slot leaks and capacity is permanently lost.
-            async with _scan_limiter:
+            async with limiter:
                 try:
                     holder["value"] = await to_thread.run_sync(fn)
                 except Exception as exc:  # noqa: BLE001 - forwarded to the request task
@@ -674,6 +677,8 @@ async def handle_restore(request: Request) -> JSONResponse:
     # Reconstructed into the same Anchor make_anchor() produces so the (P + S)
     # checks in restore() can verify the model echoed the nonce and stayed in scope.
     anchor = None
+    nonce: str = ""
+    scope: list[Any] = []
     anchor_spec = body.get("anchor")
     if anchor_spec is not None:
         if not isinstance(anchor_spec, dict):

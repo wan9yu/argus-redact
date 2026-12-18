@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import warnings
-from typing import Mapping
+from typing import TYPE_CHECKING, Mapping
 
 from argus_redact.exceptions import SecurityWarning
 from argus_redact.pure.replacer import alias_collision_event, warn_alias_collisions
@@ -23,6 +23,9 @@ from argus_redact.pure.security_events import (
 )
 
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from argus_redact.compose.anchor import Anchor
 
 
 class RestoreGuardError(Exception):
@@ -177,7 +180,7 @@ def make_structured_restorer(
     corrupting output. Mirrors the single-session contract `StreamingRedactor`
     documents (`argus_redact.streaming`) for the redact side.
     """
-    from argus_redact import _core
+    from argus_redact._core_loader import _core
 
     normalized = _normalize_aliases(aliases)
     return _core.StructuredRestorer(dict(key), {k: list(v) for k, v in normalized.items()} or None)
@@ -190,7 +193,7 @@ def restore(
     aliases: dict[str, tuple[str, ...]] | None = None,
     display_marker: str | None = None,
     guard: bool | None = True,
-    anchor: object | None = None,
+    anchor: Anchor | None = None,
     strict: bool = False,
     detailed: bool = False,
     _warn: bool = True,

@@ -26,6 +26,10 @@ Usage (endpoint-level) with guard-by-default restore:
 from __future__ import annotations
 
 import warnings
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from argus_redact.compose.anchor import Anchor
 
 from argus_redact import redact
 from argus_redact.exceptions import SecurityWarning
@@ -162,7 +166,7 @@ def restore_body(
     key: dict,
     *,
     field: str | None = None,
-    anchor: object | None = None,
+    anchor: Anchor | None = None,
     guard: bool | None = True,
     redacted: str | None = None,
     strict: bool = False,
@@ -201,15 +205,15 @@ def restore_body(
     # restore and how the result is repackaged. Two near-identical call sites meant a
     # new guarded_restore kwarg had to be threaded twice — the copy-paste drift this
     # release exists to remove.
-    guard_kwargs = dict(
-        redacted=redacted,
-        anchor=anchor,
-        guard=guard,
-        strict=strict,
-        detailed=detailed,
-        aliases=aliases,
-        display_marker=display_marker,
-    )
+    guard_kwargs: dict[str, Any] = {
+        "redacted": redacted,
+        "anchor": anchor,
+        "guard": guard,
+        "strict": strict,
+        "detailed": detailed,
+        "aliases": aliases,
+        "display_marker": display_marker,
+    }
 
     if isinstance(response, str):
         return guarded_restore(response, key, **guard_kwargs)
@@ -219,8 +223,12 @@ def restore_body(
             result = dict(response)
             out = guarded_restore(response[field], key, **guard_kwargs)
             if detailed:
+                if not isinstance(out, tuple):
+                    raise TypeError("internal: detailed guarded_restore did not return a tuple")
                 result[field], details = out
                 return result, details
+            if not isinstance(out, str):
+                raise TypeError("internal: detailed=False guarded_restore did not return a str")
             result[field] = out
             return result
 

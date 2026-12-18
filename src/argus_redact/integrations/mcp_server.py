@@ -22,6 +22,7 @@ import secrets
 import threading
 import time
 from collections import OrderedDict
+from typing import TYPE_CHECKING
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -31,6 +32,9 @@ from argus_redact.compose import make_anchor, prompt_anchor
 from argus_redact.glue.guarded_restore import guarded_restore
 from argus_redact.glue.redact import _effective_lang, _parse_lang_arg
 from argus_redact.pure.wire import common_report_fields, risk_payload
+
+if TYPE_CHECKING:
+    from argus_redact.compose.anchor import Anchor
 
 mcp = MCPServer("argus-redact")
 
@@ -69,7 +73,7 @@ _TOKEN_STORE_MAX = 100
 # ONLY. The store already retains `key`, which maps pseudonym -> ORIGINAL, so retaining
 # it is strictly less sensitive than what is already here, under the same TTL / LRU
 # bound.
-_TOKEN_STORE: "OrderedDict[str, tuple[dict, object, str, float]]" = OrderedDict()
+_TOKEN_STORE: "OrderedDict[str, tuple[dict, Anchor, str, float]]" = OrderedDict()
 
 # Both store mutators are check-then-act sequences over a module-level dict that
 # every concurrent MCP tool call reaches. Unlocked, `_resolve_key_token`'s
@@ -89,7 +93,7 @@ def _now() -> float:
     return time.monotonic()
 
 
-def _create_key_token(key: dict, anchor: object, redacted: str) -> str:
+def _create_key_token(key: dict, anchor: Anchor, redacted: str) -> str:
     """Mint a 128-bit URL-safe token referencing this key dict, anchor, and
     the redacted prompt.
 
@@ -110,7 +114,7 @@ def _create_key_token(key: dict, anchor: object, redacted: str) -> str:
     return token
 
 
-def _resolve_key_token(token: str) -> tuple[dict, object, str] | None:
+def _resolve_key_token(token: str) -> tuple[dict, Anchor, str] | None:
     """Look up a (key, anchor, redacted) triple by token, returning ``None``
     if absent or expired.
 

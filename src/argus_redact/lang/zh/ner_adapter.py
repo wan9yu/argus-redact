@@ -59,7 +59,8 @@ class HanLPAdapter(NERAdapter):
             return
         import hanlp
 
-        model_name = hanlp.pretrained.mtl.CLOSE_TOK_POS_NER_SRL_DEP_SDP_CON_ELECTRA_BASE_ZH
+        pretrained = getattr(hanlp, "pretrained")
+        model_name = pretrained.mtl.CLOSE_TOK_POS_NER_SRL_DEP_SDP_CON_ELECTRA_BASE_ZH
         self._model = hanlp.load(model_name)
 
     def detect(self, text: str) -> list[NEREntity]:
@@ -68,7 +69,10 @@ class HanLPAdapter(NERAdapter):
         if self._model is None:
             self.load()
 
-        result = self._model(text)
+        model = self._model
+        if model is None:
+            raise RuntimeError("HanLP model is not loaded")
+        result = model(text)
         ner_results = result.get("ner/msra", [])
         tokens = result.get("tok/fine", [])
 
@@ -90,11 +94,15 @@ class HanLPAdapter(NERAdapter):
                 char_end = char_offsets[tok_end - 1][1]
 
             # Validate: extracted text must match entity text
-            if char_start is not None and text[char_start:char_end] != entity_text:
+            if (
+                char_start is not None
+                and char_end is not None
+                and text[char_start:char_end] != entity_text
+            ):
                 char_start, char_end = None, None
 
             # Fallback: search for entity text
-            if char_start is None:
+            if char_start is None or char_end is None:
                 found = _find_entity_in_text(text, entity_text)
                 if found is None:
                     continue

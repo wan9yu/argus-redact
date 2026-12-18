@@ -492,7 +492,7 @@ restore(
     aliases: dict[str, tuple[str, ...]] | None = None,
     display_marker: str | None = None,
     guard: bool | None = True,      # v0.7.18+; default flipped to True in v0.8.0
-    anchor: object | None = None,   # v0.7.18+
+    anchor: Anchor | None = None,   # v0.7.18+
     strict: bool = False,           # v0.7.18+
     detailed: bool = False,         # v0.7.18+
 ) -> str | tuple[str, dict]
@@ -531,7 +531,7 @@ default; it is not itself deprecated as a value, but relying on it silently is �
 | `aliases` | `dict[str, tuple[str, ...]] \| None` | `None` | *(v0.6.0+)* Per-fake alternate transliterations to also match. Pass `result.aliases` from `redact_pseudonym_llm()` to recover originals from LLM output that transliterated names across languages. |
 | `display_marker` | `str \| None` | `None` | If set, strip the named display marker from `text` before key lookup. |
 | `guard` | `bool \| None` | `True` *(v0.8.0+; was `None` in v0.7.18–v0.7.20)* | `True` (default) runs the deterministic provenance (P) + scope (S) checks — a bare call with no anchor fails closed. `False` runs the legacy unchecked restore, silently — the explicit opt-out. `None` runs the legacy restore and warns (`DeprecationWarning` always; `SecurityWarning` too if it substituted anything). |
-| `anchor` | `object \| None` | `None` | *(v0.7.18+)* The `Anchor` from `make_anchor(key)`, carrying the nonce and the scope. Required for the guard to pass: with `guard=True` and no anchor, restore fails closed. |
+| `anchor` | `Anchor \| None` | `None` | *(v0.7.18+)* The `Anchor` from `make_anchor(key)`, carrying the nonce and the scope. Required for the guard to pass: with `guard=True` and no anchor, restore fails closed. |
 | `strict` | `bool` | `False` | *(v0.7.18+)* With `guard=True`, raise `RestoreGuardError` on any security event instead of returning. Opt-in fail-closed. |
 | `detailed` | `bool` | `False` | *(v0.7.18+)* Return `(text, {"security_events": [...]})` instead of a bare `str`. |
 
@@ -665,7 +665,7 @@ guarded_restore(
     key: dict[str, str] | str,
     *,
     redacted: str | None = None,
-    anchor: object | None = None,
+    anchor: Anchor | None = None,
     guard: bool | None = True,
     strict: bool = False,
     detailed: bool = False,
@@ -682,7 +682,7 @@ The correct-by-construction entry point for restoring an LLM reply. It runs the 
 | `text` | `str` | *(required)* | The model's reply, containing pseudonyms. |
 | `key` | `dict[str, str] \| str` | *(required)* | The key from `redact()`, or a `str` path to a key file. A path is resolved once, here, so the same in-memory dict is used for both the H check and the restore call. |
 | `redacted` | `str \| None` | `None` | The redacted prompt that was sent to the model. Supplying it is what *enables* the injection heuristic (H) — without it, no H check runs at all. |
-| `anchor` | `object \| None` | `None` | The `Anchor` from `make_anchor(key)`. Required for the deterministic guard (P) to pass; without it, restore fails closed. |
+| `anchor` | `Anchor \| None` | `None` | The `Anchor` from `make_anchor(key)`. Required for the deterministic guard (P) to pass; without it, restore fails closed. |
 | `guard` | `bool \| None` | `True` | Passed through to `restore()`: `True` runs the deterministic provenance (P) + scope (S) checks — the intended default here. `None` runs legacy restore with a `DeprecationWarning`. `False` is the explicit, silent opt-out. |
 | `strict` | `bool` | `False` | Opt-in fail-closed, covering **both** stages. `True` raises `RestoreGuardError` on a suspected injection (H) *or* a failed deterministic guard (P/S) — for H specifically, this happens before any original is substituted, not after. `False` (the default) keeps H advisory: it warns, it does not block. |
 | `detailed` | `bool` | `False` | `True` returns `(text, {"security_events": [...]})` instead of a bare `str`, and (by default) does not warn — inspecting the events is then the caller's job. `False` surfaces the merged H + P/S events as a single `SecurityWarning`. |

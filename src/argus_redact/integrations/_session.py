@@ -49,14 +49,15 @@ class _RedactSession:
         # still intercepts the call that happens inside this locked section — the
         # lock must wrap the redact() call itself, not just the attribute writes.
         with self._lock:
-            redacted, self.last_key = redact_fn(
+            redacted, key = redact_fn(
                 text,
                 mode=self._mode,
                 lang=self._lang,
                 salt=self._salt,
                 key=self.last_key,
             )
-            self.last_anchor = make_anchor(self.last_key)
+            self.last_key = key
+            self.last_anchor = make_anchor(key)
             self._last_redacted = redacted
         return redacted
 
@@ -109,7 +110,7 @@ class _RestoreSession:
         if key is None:
             raise SessionStateError(missing_key_msg)
 
-        return guarded_restore(
+        restored = guarded_restore(
             text,
             key,
             redacted=self._redact._last_redacted,
@@ -119,3 +120,6 @@ class _RestoreSession:
             aliases=self._aliases,
             display_marker=self._display_marker,
         )
+        if not isinstance(restored, str):
+            raise TypeError("internal: guarded_restore(detailed=False) did not return a str")
+        return restored

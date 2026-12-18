@@ -18,7 +18,12 @@ Usage (guarded Pattern B — recommended):
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from argus_redact._types import NEREntity, PatternMatch
+
+if TYPE_CHECKING:
+    from argus_redact.compose.anchor import Anchor
 from argus_redact.glue.guarded_restore import guarded_restore
 from argus_redact.impure.ner import NERAdapter
 
@@ -141,7 +146,7 @@ class PresidioBridge:
         key: dict,
         *,
         guard: bool | None = True,
-        anchor: object | None = None,
+        anchor: Anchor | None = None,
         redacted: str | None = None,
         strict: bool = False,
         detailed: bool = False,
@@ -216,5 +221,8 @@ class PresidioNERAdapter(NERAdapter):
         if self._analyzer is None:
             self.load()
 
-        results = self._analyzer.analyze(text=text, language=self._language)
+        analyzer = self._analyzer
+        if analyzer is None:
+            raise RuntimeError("Presidio analyzer is not loaded")
+        results = analyzer.analyze(text=text, language=self._language)
         return _map_presidio(text, results, NEREntity)

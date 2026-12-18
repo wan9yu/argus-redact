@@ -762,6 +762,8 @@ class StreamingRedactor:
                 DeprecationWarning,
                 stacklevel=2,
             )
+            if self._salt is None:
+                raise RuntimeError("salt is required for export_state(include_salt=True)")
             state["salt"] = self._salt.hex()
         return state
 

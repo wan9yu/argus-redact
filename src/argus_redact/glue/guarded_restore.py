@@ -26,7 +26,12 @@ opt-out (below) off the frozen Layer-1 public signature, where it does not belon
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from argus_redact.glue.restore import _load_key_file
+
+if TYPE_CHECKING:
+    from argus_redact.compose.anchor import Anchor
 from argus_redact.pure.restore import check_restore_safety
 from argus_redact.pure.restore import restore as _restore
 from argus_redact.pure.security_events import (
@@ -44,7 +49,7 @@ def guarded_restore(
     aliases: dict[str, tuple[str, ...]] | None = None,
     display_marker: str | None = None,
     redacted: str | None = None,
-    anchor: object | None = None,
+    anchor: Anchor | None = None,
     guard: bool | None = True,
     strict: bool = False,
     detailed: bool = False,
@@ -110,7 +115,7 @@ def guarded_restore(
     # events come back through detailed=True instead and are folded into ONE combined
     # warning below. _warn=False does NOT suppress the guard=None DeprecationWarning,
     # which is about the caller's own code and propagates untouched.
-    result_text, details = _restore(
+    raw_result = _restore(
         text,
         key_dict,
         aliases=aliases,
@@ -121,6 +126,9 @@ def guarded_restore(
         detailed=True,
         _warn=False,
     )
+    if not isinstance(raw_result, tuple):
+        raise TypeError("internal: detailed restore did not return a (text, details) tuple")
+    result_text, details = raw_result
 
     all_events = h_events + details.get("security_events", [])
     # `restore()` is the site that witnessed whether P + S actually let anything
@@ -129,7 +137,7 @@ def guarded_restore(
     # re-deriving it from the merged reason codes, which is exactly the bug this
     # replaces: a BLOCKED restore plus an advisory H hit must still say BLOCKED,
     # not a mixed sentence implying some of it went through.
-    outcome = details.get("outcome")
+    outcome = details.get("outcome", "")
 
     if warn is None:
         warn = not detailed

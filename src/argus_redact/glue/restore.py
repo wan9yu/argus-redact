@@ -8,7 +8,12 @@ for backward compatibility, but the load happens at the glue boundary.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from argus_redact.pure.restore import restore as _pure_restore
+
+if TYPE_CHECKING:
+    from argus_redact.compose.anchor import Anchor
 
 
 def _load_key_file(path: str) -> dict[str, str]:
@@ -39,7 +44,7 @@ def restore(
     aliases: dict[str, tuple[str, ...]] | None = None,
     display_marker: str | None = None,
     guard: bool | None = True,
-    anchor: object | None = None,
+    anchor: Anchor | None = None,
     strict: bool = False,
     detailed: bool = False,
 ) -> "str | tuple[str, dict]":

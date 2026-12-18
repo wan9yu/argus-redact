@@ -244,7 +244,9 @@ def build_patterns(lang: str) -> list[dict]:
 
     by_type: dict[str, list[dict]] = {}
     for pattern in core_patterns(lang):
-        by_type.setdefault(pattern.get("type"), []).append(pattern)
+        ptype = pattern.get("type")
+        if isinstance(ptype, str):
+            by_type.setdefault(ptype, []).append(pattern)
     patterns: list[dict] = []
     for typedef in list_types(lang):
         patterns.extend(dict(p) for p in by_type.get(typedef.name, ()))

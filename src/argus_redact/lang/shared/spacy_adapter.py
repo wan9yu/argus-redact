@@ -51,7 +51,10 @@ class _SpaCyNERAdapter(NERAdapter):
         if self._nlp is None:
             self.load()
 
-        doc = self._nlp(text)
+        nlp = self._nlp
+        if nlp is None:
+            raise RuntimeError("spaCy model is not loaded")
+        doc = nlp(text)
         entities = []
 
         for ent in doc.ents:
