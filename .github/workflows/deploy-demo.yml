@@ -11,6 +11,9 @@ name: Deploy demo
 on:
   workflow_dispatch:
   workflow_call:
+    secrets:
+      HF_TOKEN:
+        required: false
   push:
     branches: [main]
     paths:
@@ -34,6 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Rust (wasm target)
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable @ 2026-05-03
@@ -74,7 +79,7 @@ jobs:
       - name: Validate built demo end-to-end (Playwright)
         working-directory: tests/demo
         run: |
-          npm install
+          npm ci
           npx playwright install --with-deps chromium
           npx playwright test
 

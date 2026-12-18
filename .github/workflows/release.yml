@@ -40,7 +40,8 @@ jobs:
   test:
     needs: preflight
     uses: ./.github/workflows/test.yml
-    secrets: inherit
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   # Perf budget gate, re-run on the release tag and BLOCKING (see `release:`
   # job's `needs:` below). Without this, perf.yml only triggers on main
@@ -51,7 +52,6 @@ jobs:
   perf:
     needs: preflight
     uses: ./.github/workflows/perf.yml
-    secrets: inherit
 
   build-wheels:
     needs: test
@@ -202,12 +202,13 @@ jobs:
   # on demo/wasm pushes and manual dispatch — decoupled from releases. We invoke it
   # here after a successful publish so a release refreshes the Space too. `needs:
   # release` gates it on PyPI + GitHub Release success; it stays independent of
-  # publish-crate (a Space update must never gate crates.io). `secrets: inherit`
-  # passes HF_TOKEN through to the reusable workflow.
+  # publish-crate (a Space update must never gate crates.io). Only HF_TOKEN is
+  # passed to the reusable workflow (not `secrets: inherit`).
   deploy-demo:
     needs: release
     uses: ./.github/workflows/deploy-demo.yml
-    secrets: inherit
+    secrets:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
 
   # crates.io publish runs LAST and only after PyPI + GitHub Release succeed.
   # crates.io versions are irreversible (a yanked version can't be reused), so we
