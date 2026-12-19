@@ -84,6 +84,7 @@ markers = [
     "slow: marks tests that require model loading (deselect with '-m \"not slow\"')",
     "ner: marks tests that require NER models",
     "semantic: marks tests that require Layer 3 LLM",
+    "known_limitation: pins current behavior for a documented known limitation (select with '-m known_limitation')",
 ]
 filterwarnings = [
     "ignore::FutureWarning:torch.*",
