@@ -20,6 +20,7 @@ use argus_redact_core::{MtRandomSource, PseudonymGenerator, RandomSource};
 /// `#[pymethods]` boundary (no `panic = "abort"` in the workspace, so it unwinds —
 /// not a process abort). In practice it is a stdlib call on a validated `u32` that
 /// does not fail; the difference is the exception *type*, not happy-path behavior.
+#[allow(clippy::large_enum_variant)] // one variant carries the MT19937 state by value
 pub(crate) enum PyRandomSource {
     /// Seeded: CPython-exact MT19937, pure Rust, no `random` module call.
     Seeded(MtRandomSource),

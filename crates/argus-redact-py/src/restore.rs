@@ -9,6 +9,8 @@ use argus_redact_core::restore_full as core_restore_full;
 use argus_redact_core::restore_full_guarded as core_restore_full_guarded;
 use argus_redact_core::{Anchor, RestoreSession};
 
+type GuardedRestoreOut = (String, Vec<String>, Vec<Py<PyDict>>, &'static str);
+
 /// Restore redacted text by replacing pseudonyms with originals (simple 2-arg form).
 /// Kept for back-compat; new callers should prefer `restore` with keyword args.
 ///
@@ -72,7 +74,7 @@ pub fn restore_guarded<'py>(
     display_marker: Option<String>,
     nonce: Option<String>,
     scope: Option<Vec<String>>,
-) -> PyResult<(String, Vec<String>, Vec<Py<PyDict>>, &'static str)> {
+) -> PyResult<GuardedRestoreOut> {
     let anchor = nonce.map(|nonce| Anchor::new(nonce, scope.unwrap_or_default().into_iter().collect()));
 
     // Pure-Rust guard + substitution; no Python object is touched inside.

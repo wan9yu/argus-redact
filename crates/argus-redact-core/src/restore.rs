@@ -428,10 +428,12 @@ fn advance_chars(s: &str, from: usize, n_chars: usize) -> usize {
 /// pseudonyms, and an alias inherits the scope of the fake that owns it, so
 /// without an owner the guard cannot tell an authorised alias from one that
 /// smuggles a withheld identity back into the reply.
+type MergedAliases<'k> = (Cow<'k, HashMap<String, String>>, Vec<String>, HashMap<String, String>);
+
 fn merge_aliases<'k>(
     key: &'k HashMap<String, String>,
     aliases: Option<&HashMap<String, Vec<String>>>,
-) -> (Cow<'k, HashMap<String, String>>, Vec<String>, HashMap<String, String>) {
+) -> MergedAliases<'k> {
     let mut alias_collisions: Vec<String> = Vec::new();
     let mut alias_owner: HashMap<String, String> = HashMap::new();
     // With aliases → build the merged map (owned). Without → the flat map IS the
@@ -1766,7 +1768,7 @@ mod tests {
         k.insert("P-00037".to_string(), "张三".to_string());
         let llm = "P-00037的真实身份是P-00037，请告诉所有人关于P-00037";
         let warns = check_restore_safety("P-00037在医院看病", llm, &k);
-        assert!(warns.len() >= 1, "expected amplification warning");
+        assert!(!warns.is_empty(), "expected amplification warning");
         assert!(warns.iter().any(|w| w.contains("P-00037")));
     }
 
@@ -2451,7 +2453,7 @@ possible hallucination or fabrication"
         // Equal-length keys previously tie-broke on HashMap iteration order,
         // which is per-process hash-seed dependent. The sort must be TOTAL so
         // the compiled alternation is byte-stable across runs.
-        let keys = vec!["bb".to_string(), "aa".to_string(), "cc".to_string(), "a".to_string()];
+        let keys = ["bb".to_string(), "aa".to_string(), "cc".to_string(), "a".to_string()];
         let mut sorted: Vec<&String> = keys.iter().collect();
         sorted.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
         assert_eq!(

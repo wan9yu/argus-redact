@@ -2120,7 +2120,7 @@ mod tests {
         // uncompilable name. The normal name still matches exactly at confidence
         // 1.0; the oversized name (which cannot occur in a bounded text) matches
         // nothing.
-        let huge: String = std::iter::repeat('张').take(500_000).collect();
+        let huge: String = "张".repeat(500_000);
         // Sanity: the oversized name alone is what trips the compiler — proves the
         // skip path is actually exercised, not dead code.
         assert!(
@@ -2139,7 +2139,7 @@ mod tests {
         // stack overflow inside COMPOUND_PAT / SINGLE_PAT.find_iter (and the
         // per-name known_names emit), which previously PANICKED via `.unwrap()`.
         // The graceful `let Ok(m) = m else { break }` must return a Vec instead.
-        let pathological: String = std::iter::repeat('张').take(1_000_000).collect();
+        let pathological: String = "张".repeat(1_000_000);
         // Just calling it must not panic; the result is whatever the graceful scan
         // produces — we only assert it returns a Vec.
         let _got = detect_person_names(&pathological, &[], &[], 0.8);

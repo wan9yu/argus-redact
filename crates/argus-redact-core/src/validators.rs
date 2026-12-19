@@ -786,7 +786,8 @@ mod tests {
         // (validator, checksum-valid digits-only body). Each must accept the
         // body with any `\s`-class separator interleaved. Fails pre-fix because
         // `str::replace([' ','-'])` leaves tab/newline/… in place → wrong length.
-        let cases: &[(fn(&str) -> bool, &str)] = &[
+        type ValidatorCase = (fn(&str) -> bool, &'static str);
+        let cases: &[ValidatorCase] = &[
             (validate_credit_card_luhn, "4111111111111111"), // Visa test, Luhn-valid
             (validate_my_number, "100000000030"),            // JP My Number, valid
             (validate_ssn, "123456789"),                      // valid area/group/serial
@@ -811,7 +812,8 @@ mod tests {
     fn ws_separator_matrix_alphanumeric_validators() {
         // id_number's GB11643 check char can be 'X'; IBAN carries country/BBAN
         // letters — both KEEP alphanumerics (not digits-only) then upper-case.
-        let cases: &[(fn(&str) -> bool, &str)] = &[
+        type ValidatorCase = (fn(&str) -> bool, &'static str);
+        let cases: &[ValidatorCase] = &[
             (validate_id_number, "11010519491231002X"),
             (validate_iban, "GB82WEST12345698765432"),
         ];

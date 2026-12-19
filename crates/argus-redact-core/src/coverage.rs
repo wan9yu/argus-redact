@@ -172,7 +172,8 @@ pub fn finalize_entities(
     // One Option carrying both halves — `merged` is moved into the filter below,
     // so its spans must be taken first, and the snapshot is only ever useful
     // paired with them.
-    let snapshot: Option<(Vec<PatternMatch>, Vec<(usize, usize)>)> =
+    type PreMergeSnapshot = (Vec<PatternMatch>, Vec<(usize, usize)>);
+    let snapshot: Option<PreMergeSnapshot> =
         pre_merge.map(|pre| (pre, merged.iter().map(|e| (e.start, e.end)).collect()));
 
     // Self-reference tier filter (both faces run it).

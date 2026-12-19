@@ -94,7 +94,7 @@ impl ShardedMatcher {
         let mut ordered: Vec<&str> = keys.iter().map(|k| k.as_ref()).collect();
         // `sort_by` (stable) on descending byte length — identical to the
         // `sort_by(|a, b| b.len().cmp(&a.len()))` every call site ran itself.
-        ordered.sort_by(|a, b| b.len().cmp(&a.len()));
+        ordered.sort_by_key(|k| std::cmp::Reverse(k.len()));
 
         let mut shards = Vec::with_capacity(ordered.len().div_ceil(MAX_KEYS_PER_SHARD).max(1));
         for chunk in ordered.chunks(MAX_KEYS_PER_SHARD) {
@@ -313,7 +313,7 @@ mod tests {
     /// equal what this produces.
     fn single_alternation(keys: &[String], bound: Bound) -> Regex {
         let mut ordered: Vec<&str> = keys.iter().map(|k| k.as_str()).collect();
-        ordered.sort_by(|a, b| b.len().cmp(&a.len()));
+        ordered.sort_by_key(|k| std::cmp::Reverse(k.len()));
         let pattern = pattern_for(bound, &ordered);
         Regex::new(&pattern).unwrap()
     }

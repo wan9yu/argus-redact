@@ -145,10 +145,11 @@ fn reject_unknown_opts(opts: &JsValue) -> Result<(), JsValue> {
     };
     let keys = js_sys::Object::keys(obj);
     for k in keys.iter() {
-        if let Some(key) = k.as_string() {
-            if !KNOWN_OPTS_KEYS.contains(&key.as_str()) {
+        match k.as_string() {
+            Some(key) if !KNOWN_OPTS_KEYS.contains(&key.as_str()) => {
                 return Err(JsValue::from_str(&format!("unknown option key: {key}")));
             }
+            _ => {}
         }
     }
     Ok(())

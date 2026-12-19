@@ -565,6 +565,7 @@ impl StructuredRedactor {
 
     /// The accumulated replacement → original key (a snapshot copy). Read once at
     /// the end of the document — the only key marshal across the boundary.
+    #[allow(clippy::wrong_self_convention)] // &self is correct: it copies, never consumes
     fn into_key(&self) -> HashMap<String, String> {
         self.session.key().clone()
     }

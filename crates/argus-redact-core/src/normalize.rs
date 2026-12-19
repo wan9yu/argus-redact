@@ -1,15 +1,12 @@
 //! Unicode normalization for PII detection (port of pure/normalize.py).
 //!
 //! Pipeline:
-//!   1. ASCII fast-path (skip everything if pure ASCII)
-//!   2. Strip invisible / zero-width / direction-control / text-smuggling
-//!      characters (build char-index offset map)
-//!   2b. Fold combining accents/diacritics (NFD-decompose, drop the nonspacing mark)
-//!       so ASCII-anchored tokens survive a diacritic; offset map preserved
-//!   3. Replace confusables (Latin/Cyrillic/Greek/Coptic look-alikes -> ASCII), 1:1
-//!   4. Per-char NFKC normalization (each source char normalized independently —
-//!      NO cross-char composition) — only run if the joined string isn't already NFKC
-//!   5. Contextual digit normalization (Chinese-digit sequences -> ASCII digits)
+//! - ASCII fast-path (skip everything if pure ASCII)
+//! - Strip invisible / zero-width / direction-control / text-smuggling characters (build char-index offset map)
+//! - Fold combining accents/diacritics (NFD-decompose, drop the nonspacing mark) so ASCII-anchored tokens survive a diacritic; offset map preserved
+//! - Replace confusables (Latin/Cyrillic/Greek/Coptic look-alikes -> ASCII), 1:1
+//! - Per-char NFKC normalization (each source char normalized independently — NO cross-char composition) — only run if the joined string isn't already NFKC
+//! - Contextual digit normalization (Chinese-digit sequences -> ASCII digits)
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::canonical_combining_class;
 use unicode_normalization::is_nfkc;

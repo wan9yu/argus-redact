@@ -885,7 +885,7 @@ impl<'f, F: PseudoFactory> ReplaceSession<'f, F> {
         // exactly the winner the previous right-to-left splice loop selected.
         let chars: Vec<char> = text.chars().collect();
         let mut sorted: Vec<&PatternMatch> = entities.iter().collect();
-        sorted.sort_by(|a, b| b.start.cmp(&a.start));
+        sorted.sort_by_key(|e| std::cmp::Reverse(e.start));
         let mut seen_positions: HashSet<(usize, usize)> = HashSet::with_capacity(sorted.len());
         let mut deduped: Vec<SpliceSpan<'_>> = Vec::with_capacity(sorted.len());
         for entity in sorted {
@@ -1093,11 +1093,11 @@ fn scan_code_tokens(text: &str, prefixes: &[&str]) -> Vec<String> {
 /// `{:05}` only ever pads UP to 5. No mintable code exceeds 10 digits.
 const MAX_CODE_DIGITS: usize = 10;
 
-/// `#[cfg(test)]` emit-work counter — incremented by each emitted prefix's digit
-/// length, so a test can pin that the capped scan copies O(cell) bytes while the
-/// uncapped `max_digits = usize::MAX` oracle copies O(run²). Compiled out of the
-/// release `_core` (counter and increment both behind `#[cfg(test)]`), so it
-/// never exists in shipped code and cannot perturb the byte-identical output.
+// `#[cfg(test)]` emit-work counter — incremented by each emitted prefix's digit
+// length, so a test can pin that the capped scan copies O(cell) bytes while the
+// uncapped `max_digits = usize::MAX` oracle copies O(run²). Compiled out of the
+// release `_core` (counter and increment both behind `#[cfg(test)]`), so it
+// never exists in shipped code and cannot perturb the byte-identical output.
 #[cfg(test)]
 thread_local! {
     static SCAN_EMIT_BYTES: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
@@ -1934,13 +1934,8 @@ mod tests {
         // label by feeding its own output back in as "already used", until it
         // starts erroring — without hardcoding the circled-digit/numeric-suffix
         // internals of masks.rs.
-        loop {
-            match resolve_collision(label, &session.used_labels) {
-                Ok(candidate) => {
-                    session.used_labels.insert(candidate);
-                }
-                Err(_) => break,
-            }
+        while let Ok(candidate) = resolve_collision(label, &session.used_labels) {
+            session.used_labels.insert(candidate);
         }
         let err = session
             .resolve_collision_tracked(label, "phone")

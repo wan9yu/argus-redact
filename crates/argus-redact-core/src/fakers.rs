@@ -144,7 +144,9 @@ pub fn reserved_person_names_aliases_zh_ordered() -> Vec<(String, Vec<String>)> 
 
 /// Zh address aliases as an ordered `Vec<((city, district, street), aliases)>`.
 /// Order matches `reserved_addresses_zh_aliases` in the RON (Vec, insertion-ordered).
-pub fn reserved_addresses_zh_aliases() -> &'static [((String, String, String), Vec<String>)] {
+pub type ZhAddressAlias = ((String, String, String), Vec<String>);
+
+pub fn reserved_addresses_zh_aliases() -> &'static [ZhAddressAlias] {
     &zh_data().reserved_addresses_zh_aliases
 }
 

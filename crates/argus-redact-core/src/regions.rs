@@ -583,7 +583,8 @@ mod tests {
         loop {
             let probe_lo = start.saturating_sub(cfg.max_len());
             let mut absorbed = false;
-            for s in probe_lo..start {
+            let mut s = probe_lo;
+            while s < start {
                 prefix.clear();
                 prefix.extend(chars[s..start].iter());
                 PROBES.with(|c| c.set(c.get() + 1));
@@ -594,6 +595,7 @@ mod tests {
                     absorbed = true;
                     break;
                 }
+                s += 1;
             }
             if !absorbed {
                 break;
