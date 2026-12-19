@@ -32,6 +32,13 @@ on:
 permissions:
   contents: read
 
+# Literal prefix (not `${{ github.workflow }}`): under release.yml's workflow_call
+# `github.workflow` is the caller's name, which would collide with test.yml's group.
+# Never cancel an in-flight deploy: cancelling mid-upload could leave a partial Space.
+concurrency:
+  group: deploy-demo-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
