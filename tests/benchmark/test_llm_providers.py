@@ -496,3 +496,22 @@ def test_poe_key_should_read_env_only_and_ignore_zshrc(monkeypatch, tmp_path):
     assert legacy._get_poe_key() == ""
     monkeypatch.setenv("POE_API_KEY", "from-env")
     assert legacy._get_poe_key() == "from-env"
+
+
+def test_call_llm_error_body_should_redact_api_key(monkeypatch):
+    _clean_env(monkeypatch)
+    secret = "sk-super-secret-key"
+    monkeypatch.setattr(
+        "httpx.post",
+        lambda *a, **k: _FakeResponse(
+            status_code=401, text=f"invalid api key: {secret} (header echoed)"
+        ),
+    )
+    client = lp.LLMClient(lp.resolve_provider("openrouter"), secret)
+
+    with pytest.raises(lp.LLMError) as excinfo:
+        lp.call_llm(client, lp.ModelSpec("M", "m"), "", "u")
+
+    message = str(excinfo.value)
+    assert secret not in message
+    assert "***" in message and "401" in message

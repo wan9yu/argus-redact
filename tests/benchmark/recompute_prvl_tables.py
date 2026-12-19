@@ -32,7 +32,7 @@ def corrected_aggregate(snap: dict[str, Any]) -> dict[str, dict[str, Any]]:
 def summarize(snap: dict[str, Any]) -> str:
     """Render leak / R-by-task / U tables (markdown-ish plain text)."""
     rows = snap["rows"]
-    valid = [r for r in rows if not r.get("error")]
+    valid = [r for r in rows if r.get("error") is None]
     labels = [m["label"] for m in snap["models"]]
     profiles = list(snap.get("profiles", []))
 
@@ -42,7 +42,7 @@ def summarize(snap: dict[str, Any]) -> str:
     for profile in profiles:
         for label in labels:
             cell = [r for r in rows if r["profile"] == profile and r["model"] == label]
-            good = [r for r in cell if not r.get("error")]
+            good = [r for r in cell if r.get("error") is None]
             leaked = sum(len(r["privacy"]["leaked"]) for r in good)
             total = sum(r["privacy"]["total"] for r in good)
             pct = f"{100 * (1 - leaked / total):.1f}%" if total else "n/a"
@@ -96,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
 
     path = Path(args.snapshot)
     snap = json.loads(path.read_text(encoding="utf-8"))
-    api_errors = sum(1 for r in snap["rows"] if r.get("error"))
+    api_errors = sum(1 for r in snap["rows"] if r.get("error") is not None)
     snap["aggregate"] = corrected_aggregate(snap)
     snap["api_errors"] = api_errors
     if args.write:

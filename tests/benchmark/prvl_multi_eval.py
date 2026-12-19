@@ -337,10 +337,13 @@ def _score_row(
     try:
         output = call_llm(client, model, "", case["prompt"].format(text=downstream), timeout)
     except Exception as e:  # noqa: BLE001 — one failed call must not abort the run
-        print(f"[api-error] {model.label}/{profile}/{case['id']}: {e}", file=sys.stderr)
+        # str(ReadTimeout()) can be empty; use the exception class so `error`
+        # stays a non-None marker and the row is never mistaken for a valid one.
+        message = str(e) or type(e).__name__
+        print(f"[api-error] {model.label}/{profile}/{case['id']}: {message}", file=sys.stderr)
         row.update(
             output="",
-            error=str(e),
+            error=message,
             privacy=None,
             reversibility=None,
             utility=None,
@@ -391,7 +394,7 @@ def _aggregate(rows: list[dict]) -> dict:
 
     out: dict[str, dict] = {}
     for k, grp in groups.items():
-        valid = [r for r in grp if not r.get("error")]
+        valid = [r for r in grp if r.get("error") is None]
         errors = len(grp) - len(valid)
         if not valid:
             out[k] = {
@@ -526,7 +529,7 @@ def run(
                     )
                 )
 
-    api_errors = sum(1 for r in rows if r.get("error"))
+    api_errors = sum(1 for r in rows if r.get("error") is not None)
     snap = {
         "benchmark": "prvl_multi",
         "package_version": _pkg_version(),

@@ -438,3 +438,28 @@ def test_cli_should_cleanly_exit_2_when_judge_missing(monkeypatch, capsys):
     )
     assert rc == 2
     assert "judge" in capsys.readouterr().err
+
+
+def test_empty_error_message_should_still_mark_row_as_error(tmp_path, monkeypatch):
+    """httpx timeouts can stringify to ""; never let that row look valid."""
+
+    def empty_error(*args, **kwargs):
+        raise RuntimeError()
+
+    monkeypatch.setattr(prvl_multi_eval, "call_llm", empty_error)
+    out = tmp_path / "prvl_empty_error.json"
+    snap = prvl_multi_eval.run(
+        models=["GPT-5"],
+        profiles=["default"],
+        limit=2,
+        out=out,
+        api_key="test-key",
+    )
+
+    assert snap["api_errors"] == 2
+    assert all(r["error"] == "RuntimeError" for r in snap["rows"])
+    assert all(r["privacy"] is None for r in snap["rows"])
+    agg = snap["aggregate"]["GPT-5 / default"]
+    assert agg["n"] == 0 and agg["errors"] == 2
+    assert agg["leak_rate"] is None
+    assert json.loads(out.read_text(encoding="utf-8"))["api_errors"] == 2

@@ -519,9 +519,10 @@ def call_llm(
 
     resp = httpx.post(url, headers=headers, json=payload, timeout=timeout)
     if resp.status_code != 200:
-        raise LLMError(
-            f"HTTP {resp.status_code} from {client.provider.name} ({url}): {resp.text[:300]}"
-        )
+        body = resp.text[:300]
+        if client.api_key:
+            body = body.replace(client.api_key, "***")
+        raise LLMError(f"HTTP {resp.status_code} from {client.provider.name} ({url}): {body}")
     data = resp.json()
     if style == "openai-chat":
         return _extract_chat_content(data)
