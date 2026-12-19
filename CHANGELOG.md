@@ -2,6 +2,76 @@
 
 All notable changes to argus-redact. Maintained from v0.6.6 forward. Prior releases documented in git history and `docs/known-issues.md` "Recently Fixed".
 
+## v0.8.24 — ALL_PROXY loopback fix, scan-limiter ordering, and PRvL provider config
+
+A patch release. No breaking public API changes; `requires-python` remains
+`>=3.12` with the same Python 3.12 / 3.13 wheel matrix as v0.8.23.
+
+### Fixed
+
+- **Ollama loopback egress guard could be bypassed by an ambient `ALL_PROXY`.**
+  `requests` merges environment proxies before dropping `None` entries, so
+  `{"http": None, "https": None}` still routed through `ALL_PROXY`. The Ollama
+  request now sets explicit empty `http` / `https` / `all` proxies; a
+  regression test asserts the merged proxy selection is empty on loopback.
+- **HTTP server checked the scan limiter after admission bookkeeping.**
+  When Starlette/anyio was unavailable, `_run_scan` could increment admission
+  state and then raise `_ServerNotReady`, leaking an admission slot. The
+  limiter-availability check now runs before any admission or token
+  bookkeeping.
+- **PRvL reversibility metric failed closed after the v0.8.0 guard default.**
+  The benchmark called `restore()` without `guard=False`, so every output
+  scored reversibility 0.0. The benchmark now passes `guard=False` for the
+  operator-held key (and `test_performance.py` timing does the same), with a
+  regression test; the supplementary run is rescored from the corrected path.
+- **PRvL API-error rows were scored as 0-leak valid rows.** A failed model call
+  wrote `privacy={leaked: [], total: N}` and `reversibility=0.0`, contaminating
+  aggregate denominators. Error rows now carry `error` with `privacy` /
+  `reversibility` / `utility` = `null`, are excluded from every denominator,
+  and are reported via per-group `errors` plus top-level `api_errors`; the CLI
+  exits 1 on API errors unless `--allow-api-errors`. Empty exception messages
+  fall back to the exception class name instead of crashing aggregation, and
+  provider error bodies redact the API key. The 0.7.16 snapshot aggregate was
+  recomputed with its 3 SSL-EOF rows excluded (`api_errors: 3`), and affected
+  cells are marked `0/40*`, `0/41*`, `0/41*` in `docs/prvl-standard.md`.
+- **Legacy `test_prvl_multi_llm` treated non-200 Poe responses as model output.**
+  Query errors now raise instead of returning `[ERROR nnn]`; the key helper
+  reads only the `POE_API_KEY` environment variable (no dotfile scraping).
+- **Restore typing contract:** `anchor` is typed as `Anchor | None` across
+  public restore / guarded restore and integration call sites, the internal
+  `detailed=True` return shape is validated, and CI now runs a `pyright src/`
+  gate plus a pinned Rust lint job.
+
+### Changed
+
+- **PRvL runner is configurable across providers and models**
+  (`tests/benchmark/llm_providers.py`). Built-in presets: `openrouter`, `poe`,
+  and `opencode-go` (zero-cost models in the provider catalog on 2026-12-19);
+  any OpenAI-compatible endpoint via `--base-url` / `--api-key-env` /
+  `--api-style`, CLI > JSON config > env > preset precedence, per-run
+  `x-opencode-session` UUID for opencode-go, and both `openai-chat` and
+  `openai-responses` API styles. `--list-providers` and `--dry-run` show the
+  resolved setup without requests; keys come only from env or explicit
+  arguments and never enter snapshots. `reid_eval`'s legacy provider table and
+  20-token client are unchanged.
+- **PRvL supplementary free-model run (2026-12-19):** `docs/benchmark-report.md`
+  §6a and `tests/benchmark/results/prvl_multi_0.8.23_opencode-go-free_2026-12-19.json`
+  (216 rows, 3 zero-cost opencode-go models, 0 API errors, no LLM judge, not
+  frontier-comparable). `README.md`, `README.zh.md`, `docs/prvl-standard.md`,
+  and `docs/sensitive-info.md` scope their "no leak" claims around the excluded
+  API-error rows, and the U-pragmatic judge attribution is clarified as GPT-5
+  (the Poe default judge; the snapshot records only `judge: true`).
+- **Test-suite cleanup:** removed duplicated CLI, streaming, server, custom-
+  faker, and L1 cases while retaining or strengthening their coverage (shared
+  `tests/helpers.py`, added `zh_keep` / `id_number` parity, deterministic
+  assertions instead of vacuous skips); no new skips or xfails.
+- **Dependencies and CI:** refreshed 8 Rust crates, 3 Python constraints, and
+  Playwright; added a manual NER model workflow, single-sourced ruff pin with
+  yamllint, serialized `deploy-demo` per ref, hardened workflow checkouts and
+  secret passing, and applied the actions bump (#43).
+- **Docs:** corrected stale reference material against the shipped code and
+  pointed Dify / FastGPT at the MCP and HTTP integrations.
+
 ## v0.8.23 — require Python 3.12+
 
 A patch-numbered release that is **breaking for Python 3.10 / 3.11**: no detection
