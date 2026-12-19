@@ -352,6 +352,13 @@ async def _run_scan(request, fn, *, cancellable):
             "(create_app installs it on startup)"
         )
 
+    limiter = _scan_limiter
+    if limiter is None:
+        # No limiter means starlette/anyio never loaded — same not-ready class as a
+        # missing task group, and checked BEFORE any admission/token bookkeeping so
+        # a rejected request cannot leak an admission slot.
+        raise _ServerNotReady("scan limiter is unavailable (starlette/anyio missing)")
+
     # Admission ceiling BEFORE spawning a worker, so a shed request never retains
     # its body past this call. Check-then-increment is atomic under the
     # single-threaded event loop: no `await` sits between the read and the bump,
@@ -389,9 +396,6 @@ async def _run_scan(request, fn, *, cancellable):
 
     done = anyio.Event()
     holder: dict[str, Any] = {}
-    limiter = _scan_limiter
-    if limiter is None:
-        raise _ServerNotReady("scan limiter is unavailable (starlette/anyio missing)")
 
     async def _worker() -> None:
         global _admitted_scans
