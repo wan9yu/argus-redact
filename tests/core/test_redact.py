@@ -394,12 +394,10 @@ class TestMixedLanguageSensitive:
 
     @parametrize_examples("mixed_zh_en_sensitive.json")
     def test_should_roundtrip_when_mixed(self, example):
-        if not example["should_match"]:
-            return
         text = example["input"]
         redacted, key = redact(text, lang=["zh", "en"], mode="fast", salt=42)
         restored = restore(redacted, key, guard=False)
-        assert isinstance(restored, str)
+        assert restored == text
 
 
 # ══════════════════════════════════════════════════════════════

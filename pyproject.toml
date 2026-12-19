@@ -81,7 +81,7 @@ pythonpath = ["src"]
 # and would otherwise be collected by nothing, silently skipping its checks.
 python_files = ["test_*.py", "*_test.py", "decision_table_*.py"]
 markers = [
-    "slow: marks tests that require model loading (deselect with '-m \"not slow\"')",
+    "slow: marks tests needing model loading or extras not installed in the base test job (deselect with '-m \"not slow\"')",
     "ner: marks tests that require NER models",
     "semantic: marks tests that require Layer 3 LLM",
     "known_limitation: pins current behavior for a documented known limitation (select with '-m known_limitation')",

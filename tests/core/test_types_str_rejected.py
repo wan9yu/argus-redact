@@ -19,11 +19,11 @@ HAS_STARLETTE = importlib.util.find_spec("starlette") is not None
 class TestTypesBareStrRejected:
     def test_should_raise_typeerror_for_bare_str_types(self):
         with pytest.raises(TypeError):
-            redact("张伟 13812345678", types="phone", mode="fast", salt=42)
+            redact("张伟 13812345678", types="phone", mode="fast", salt=42)  # pyright: ignore[reportCallIssue, reportArgumentType]
 
     def test_should_raise_typeerror_for_bare_str_types_exclude(self):
         with pytest.raises(TypeError):
-            redact("张伟 13812345678", types_exclude="phone", mode="fast", salt=42)
+            redact("张伟 13812345678", types_exclude="phone", mode="fast", salt=42)  # pyright: ignore[reportCallIssue, reportArgumentType]
 
     def test_should_still_redact_with_list_types(self):
         redacted, key = redact("张伟 13812345678", types=["phone"], mode="fast", salt=42)
@@ -32,7 +32,7 @@ class TestTypesBareStrRejected:
         assert key
 
     def test_should_still_redact_with_tuple_types(self):
-        redacted, key = redact("张伟 13812345678", types=("phone",), mode="fast", salt=42)
+        redacted, key = redact("张伟 13812345678", types=("phone",), mode="fast", salt=42)  # pyright: ignore[reportCallIssue, reportArgumentType]
 
         assert "13812345678" not in redacted
         assert key
@@ -78,11 +78,10 @@ class TestRedactPseudonymLlmInheritsFix:
     via the shared _detect() call, not need a second check."""
 
     def test_should_raise_typeerror_for_bare_str_types(self):
-        pytest.importorskip("argus_redact.glue.redact_pseudonym_llm")
         from argus_redact.glue.redact_pseudonym_llm import redact_pseudonym_llm
 
         with pytest.raises(TypeError):
-            redact_pseudonym_llm("张伟 13812345678", types="phone", mode="fast")
+            redact_pseudonym_llm("张伟 13812345678", types="phone", mode="fast")  # pyright: ignore[reportCallIssue, reportArgumentType]
 
 
 @pytest.mark.skipif(not HAS_STARLETTE, reason="starlette (serve extra) not installed")

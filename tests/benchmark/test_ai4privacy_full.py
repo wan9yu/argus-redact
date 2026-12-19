@@ -98,10 +98,18 @@ class TestThreeLayerComparison:
         print("\n=== ai4privacy benchmark (200 examples) ===")
         _print_result(r)
 
+        assert r["n"] > 0
+        assert 0.0 <= r["precision"] <= 1.0 and 0.0 <= r["recall"] <= 1.0
+        assert 0.0 <= r["f1"] <= 1.0 and r["docs_per_sec"] > 0
+
     def test_ner_mode_should_produce_benchmark_metrics(self, results):
         r = _run_benchmark("ner", n_examples=200)
         results["ner"] = r
         _print_result(r)
+
+        assert r["n"] > 0
+        assert 0.0 <= r["precision"] <= 1.0 and 0.0 <= r["recall"] <= 1.0
+        assert 0.0 <= r["f1"] <= 1.0 and r["docs_per_sec"] > 0
 
     def test_comparison_should_report_metrics_when_both_modes_ran(self, results):
         if "fast" not in results or "ner" not in results:
