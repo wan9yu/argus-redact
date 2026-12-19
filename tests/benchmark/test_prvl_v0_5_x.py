@@ -89,14 +89,13 @@ class TestPRvLv0_5xBaselineFixtureContract:
     """Always runs (no LLM). Verifies the committed baseline file contract."""
 
     def test_baseline_fixture_should_have_required_fields_when_present(self):
-        if not FIXTURE_PATH.exists():
-            pytest.skip("baseline fixture not committed yet; run with POE_API_KEY first")
         try:
             data = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
         except json.JSONDecodeError as e:
             pytest.fail(f"baseline fixture is not valid JSON: {e}")
+        assert isinstance(data, dict), "baseline fixture must be a JSON object"
         if not data:
-            pytest.skip("baseline fixture is empty (placeholder); run with POE_API_KEY")
+            return  # committed empty {} placeholder; populated runs validate below
 
         for scenario in SCENARIOS:
             for llm in LLMS:

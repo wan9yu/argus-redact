@@ -51,18 +51,7 @@ MODEL_GATED_MARKER_EXPR = "ner or semantic or slow"
 # Keep this rare and explicit -- an entry here silences a real gap, so it is
 # never a blanket pattern. (Model-gated tests do not belong here; the marker
 # collection above covers them without hand maintenance.)
-ALLOWLIST: dict[str, str] = {
-    # -- External-service contract check ------------------------------------
-    # Runs only against a populated PRvL baseline behind an external LLM API
-    # key; the repo ships the baseline as an empty placeholder and no CI leg
-    # provides the key, so the shape check has nothing to assert.
-    "tests.benchmark.test_prvl_v0_5_x.TestPRvLv0_5xBaselineFixtureContract."
-    "test_baseline_fixture_should_have_required_fields_when_present": (
-        "PRvL baseline fixture ships as an empty placeholder; this shape check runs "
-        "only against a populated baseline, which needs an external LLM API key no CI "
-        "leg provides"
-    ),
-}
+ALLOWLIST: dict[str, str] = {}
 
 
 def _collect_only_cmd(marker_expr: str) -> list[str]:
