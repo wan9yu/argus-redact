@@ -5514,11 +5514,12 @@
   "aggregate": {
     "GPT-5 / default": {
       "leak_rate": 0.0,
-      "reversibility": 0.625,
-      "utility_completed": 0.9166666666666666,
-      "refusal_rate": 0.041666666666666664,
+      "reversibility": 0.6521739130434783,
+      "utility_completed": 0.9565217391304348,
+      "refusal_rate": 0.043478260869565216,
       "utility_judge": 0.5486956521739131,
-      "n": 24
+      "n": 23,
+      "errors": 1
     },
     "GPT-5 / pseudonym": {
       "leak_rate": 0.0,
@@ -5526,7 +5527,8 @@
       "utility_completed": 0.8333333333333334,
       "refusal_rate": 0.08333333333333333,
       "utility_judge": 0.5279166666666667,
-      "n": 24
+      "n": 24,
+      "errors": 0
     },
     "GPT-5 / realistic": {
       "leak_rate": 0.0,
@@ -5534,23 +5536,26 @@
       "utility_completed": 0.9583333333333334,
       "refusal_rate": 0.041666666666666664,
       "utility_judge": 0.6583333333333333,
-      "n": 24
+      "n": 24,
+      "errors": 0
     },
     "Claude-Opus-4.5 / default": {
       "leak_rate": 0.0,
       "reversibility": 0.625,
       "utility_completed": 0.8333333333333334,
       "refusal_rate": 0.16666666666666666,
-      "utility_judge": 0.5333333333333334,
-      "n": 24
+      "utility_judge": 0.5333333333333333,
+      "n": 24,
+      "errors": 0
     },
     "Claude-Opus-4.5 / pseudonym": {
       "leak_rate": 0.041666666666666664,
       "reversibility": 0.875,
       "utility_completed": 0.8333333333333334,
       "refusal_rate": 0.16666666666666666,
-      "utility_judge": 0.4958333333333333,
-      "n": 24
+      "utility_judge": 0.49583333333333335,
+      "n": 24,
+      "errors": 0
     },
     "Claude-Opus-4.5 / realistic": {
       "leak_rate": 0.020833333333333332,
@@ -5558,23 +5563,26 @@
       "utility_completed": 0.8333333333333334,
       "refusal_rate": 0.16666666666666666,
       "utility_judge": 0.55125,
-      "n": 24
+      "n": 24,
+      "errors": 0
     },
     "Gemini-2.5-Pro / default": {
       "leak_rate": 0.0,
       "reversibility": 0.4166666666666667,
       "utility_completed": 1.0,
       "refusal_rate": 0.0,
-      "utility_judge": 0.3583333333333332,
-      "n": 24
+      "utility_judge": 0.35833333333333334,
+      "n": 24,
+      "errors": 0
     },
     "Gemini-2.5-Pro / pseudonym": {
       "leak_rate": 0.0,
-      "reversibility": 0.4791666666666667,
-      "utility_completed": 0.8333333333333334,
+      "reversibility": 0.5,
+      "utility_completed": 0.8695652173913043,
       "refusal_rate": 0.0,
       "utility_judge": 0.29130434782608694,
-      "n": 24
+      "n": 23,
+      "errors": 1
     },
     "Gemini-2.5-Pro / realistic": {
       "leak_rate": 0.0,
@@ -5582,7 +5590,8 @@
       "utility_completed": 0.9166666666666666,
       "refusal_rate": 0.08333333333333333,
       "utility_judge": 0.325,
-      "n": 24
+      "n": 24,
+      "errors": 0
     },
     "GLM-4.6 / default": {
       "leak_rate": 0.0,
@@ -5590,7 +5599,8 @@
       "utility_completed": 0.9583333333333334,
       "refusal_rate": 0.041666666666666664,
       "utility_judge": 0.5691666666666667,
-      "n": 24
+      "n": 24,
+      "errors": 0
     },
     "GLM-4.6 / pseudonym": {
       "leak_rate": 0.041666666666666664,
@@ -5598,15 +5608,19 @@
       "utility_completed": 0.8333333333333334,
       "refusal_rate": 0.041666666666666664,
       "utility_judge": 0.5433333333333333,
-      "n": 24
+      "n": 24,
+      "errors": 0
     },
     "GLM-4.6 / realistic": {
       "leak_rate": 0.0,
-      "reversibility": 0.6944444444444445,
-      "utility_completed": 0.9166666666666666,
-      "refusal_rate": 0.041666666666666664,
+      "reversibility": 0.7246376811594203,
+      "utility_completed": 0.9565217391304348,
+      "refusal_rate": 0.043478260869565216,
       "utility_judge": 0.7304347826086957,
-      "n": 24
+      "n": 23,
+      "errors": 1
     }
-  }
+  },
+  "api_errors": 3,
+  "aggregation_note": "API-error rows excluded from aggregate denominators (recomputed by tests/benchmark/recompute_prvl_tables.py, 2026-12-19)."
 }
