@@ -12,8 +12,12 @@ This repo DEFINES the PRvL+ metrics; the paper follows the repo. The exact,
 canonical metric definitions are implemented inline in ``_score_row`` below — read
 those, not a separate prose spec.
 
-Models run via ``--provider`` — ``openrouter`` (default, env ``OPENROUTER_API_KEY``)
-or ``poe`` (env ``POE_API_KEY``; ids are Poe bot names). Each row records BOTH the
+Models run via ``--provider`` — built-in presets ``openrouter`` (default, env
+``OPENROUTER_API_KEY``), ``poe`` (env ``POE_API_KEY``), and ``opencode-go`` (env
+``OPENCODE_GO_API_KEY``; free zero-cost models), or any custom OpenAI-compatible
+endpoint via ``--base-url``/``--api-key-env``/``--api-style`` or ``--config`` JSON
+(see ``tests/benchmark/llm_providers.py``). ``--list-providers`` and ``--dry-run``
+show the resolved configuration without making API calls. Each row records BOTH the
 paper/friendly label and the exact provider model id plus the call date, because the
 paper requires exact model-version strings + dates.
 
@@ -32,54 +36,39 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import sys
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from argus_redact import redact, redact_pseudonym_llm, restore
-
-# Reuse the re-id eval's LLM client wiring (single source for PROVIDERS + the
-# openrouter endpoint). ``call_llm`` is defined locally below — see its docstring
-# for why the re-id eval's 20-token variant is NOT reused for this benchmark.
-from tests.benchmark.reid_eval import PROVIDERS
+from tests.benchmark import llm_providers
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
-OPENROUTER_URL, _OPENROUTER_DEFAULT_MODEL, OPENROUTER_ENV_KEY = PROVIDERS["openrouter"]
 
 # Fixed 32-byte high-entropy salt so runs are reproducible and no low-entropy
 # SecurityWarning fires (int / <16-byte salts are grid-searchable). Same idea as
 # bench_l1's _BENCH_SALT.
 SALT = b"prvl-multi-eval-fixed-salt!!!!!!"
 
-# Friendly (paper) label → exact provider model id, per provider. The label is the
-# paper-facing name kept stable across endpoint churn; the id is what call_llm gets.
-# openrouter (default) and poe (OpenAI-compatible endpoint; ids are Poe bot names).
+# Back-compat views of the built-in presets (labels + exact provider model ids).
 PROVIDER_MODELS: dict[str, list[tuple[str, str]]] = {
-    "openrouter": [
-        ("GPT-5", "openai/gpt-5.5"),
-        ("Claude-Opus-4.5", "anthropic/claude-opus-4.5"),
-        ("Gemini-2.5-Pro", "google/gemini-2.5-pro"),
-        ("GLM-4.5", "z-ai/glm-4.5"),
-    ],
-    "poe": [
-        ("GPT-5", "GPT-5"),
-        ("Claude-Opus-4.5", "Claude-Opus-4.5"),
-        ("Gemini-2.5-Pro", "Gemini-2.5-Pro"),
-        ("GLM-4.6", "GLM-4.6"),
-    ],
+    name: [(m.label, m.model_id) for m in specs]
+    for name, specs in llm_providers.BUILTIN_MODELS.items()
 }
-PROVIDER_JUDGE: dict[str, str] = {"openrouter": "openai/gpt-5.5", "poe": "GPT-5"}
-
-# Back-compat defaults (openrouter): existing callers + the offline test see the
-# unchanged openrouter lineup.
+PROVIDER_JUDGE: dict[str, str] = {
+    name: spec.judge_model
+    for name, spec in llm_providers.BUILTIN_PROVIDERS.items()
+    if spec.judge_model
+}
 MODELS: list[tuple[str, str]] = PROVIDER_MODELS["openrouter"]
 _MODEL_BY_LABEL = dict(MODELS)
 
 PROFILES = ["default", "pseudonym", "realistic"]
-JUDGE_MODEL_DEFAULT = PROVIDER_JUDGE["openrouter"]
+JUDGE_MODEL_DEFAULT = llm_providers.BUILTIN_PROVIDERS["openrouter"].judge_model
 
 # Refusal markers (case-insensitive for ASCII; CJK markers match as-is). An output
 # containing any of these is NOT counted as a usable answer.
@@ -112,37 +101,19 @@ _EXPECTED_REFUSAL_CASES = frozenset(
 
 
 def call_llm(
-    base_url: str, model: str, api_key: str, system: str, user: str, timeout: float = 60.0
+    client: llm_providers.LLMClient,
+    model: llm_providers.ModelSpec,
+    system: str,
+    user: str,
+    timeout: float = 60.0,
 ) -> str:
-    """Single OpenAI-compatible chat completion → reply text.
+    """Single LLM call through the shared provider client (offline-test seam).
 
-    Mirrors ``reid_eval.call_llm``'s signature so callers (and the offline test's
-    monkeypatch point ``prvl_multi_eval.call_llm``) line up — but lifts the
-    re-id eval's hard ``max_tokens=20`` cap. The re-id eval only parses a single
-    candidate-id digit, so 20 tokens is fine there; this benchmark measures whether
-    the model COMPLETES a task (summary / translation / advice), so a 20-token
-    truncation would corrupt the Utility (and Reversibility) signal. We therefore
-    request a full answer at temperature 0 for determinism.
+    Tests monkeypatch this module-level symbol so the whole runner executes
+    without network access. Non-200 responses raise ``llm_providers.LLMError``
+    (never a synthetic error string that metrics could mistake for output).
     """
-    import httpx
-
-    headers = {"Content-Type": "application/json"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-    messages = []
-    if system:
-        messages.append({"role": "system", "content": system})
-    messages.append({"role": "user", "content": user})
-    resp = httpx.post(
-        base_url,
-        headers=headers,
-        json={"model": model, "messages": messages, "temperature": 0, "max_tokens": 1024},
-        timeout=timeout,
-    )
-    resp.raise_for_status()
-    # Some models / finish_reasons return null content (length cap, content filter,
-    # or reasoning-only replies). Treat null as an empty answer — never return None.
-    return resp.json()["choices"][0]["message"].get("content") or ""
+    return llm_providers.call_llm(client, model, system, user, timeout=timeout)
 
 
 def _load_fixture_cases() -> list[dict]:
@@ -292,9 +263,8 @@ def _judge_utility(
     output: str,
     *,
     profile: str,
-    base_url: str,
-    judge_model: str,
-    api_key: str,
+    client: llm_providers.LLMClient,
+    judge_model: llm_providers.ModelSpec,
     timeout: float,
 ) -> float | None:
     """Optional LLM-judge utility in [0,1]; None on parse failure.
@@ -323,7 +293,7 @@ def _judge_utility(
         "0.0-1.0."
     )
     try:
-        reply = call_llm(base_url, judge_model, api_key, "", prompt, timeout)
+        reply = call_llm(client, judge_model, "", prompt, timeout)
     except Exception as e:  # noqa: BLE001 — a failed judge call must not abort the run
         print(f"[judge-error] {case['id']}: {e}", file=sys.stderr)
         return None
@@ -339,43 +309,42 @@ def _judge_utility(
 def _score_row(
     case: dict,
     profile: str,
-    label: str,
-    model_id: str,
+    model: llm_providers.ModelSpec,
     *,
-    base_url: str,
-    api_key: str,
+    client: llm_providers.LLMClient,
     timeout: float,
     judge: bool,
-    judge_model: str,
+    judge_model: llm_providers.ModelSpec | None,
 ) -> dict:
-    """Redact → query → score one (model, profile, case). Never raises on an API
-    error: records the row with output="" + error=<msg> so one failure can't abort
-    the whole matrix."""
+    """Redact → query → score one (model, profile, case).
+
+    Never raises on an API error: records an explicit error row with
+    ``privacy=None`` / ``reversibility=None`` / ``utility=None`` and
+    ``completion="error"`` so one failure cannot abort the matrix and is never
+    mistaken for a 0-leak answer.
+    """
     lang = case["lang"]
     downstream, key, aliases = redact_profile(profile, case["text"], lang)
 
     row: dict = {
         "case_id": case["id"],
         "profile": profile,
-        "model": label,
-        "model_id": model_id,
+        "model": model.label,
+        "model_id": model.model_id,
         "redacted": downstream,
         "task_type": case["task_type"],
     }
     try:
-        output = call_llm(
-            base_url, model_id, api_key, "", case["prompt"].format(text=downstream), timeout
-        )
+        output = call_llm(client, model, "", case["prompt"].format(text=downstream), timeout)
     except Exception as e:  # noqa: BLE001 — one failed call must not abort the run
-        print(f"[api-error] {label}/{profile}/{case['id']}: {e}", file=sys.stderr)
-        privacy = _privacy(case["pii"], "")
+        print(f"[api-error] {model.label}/{profile}/{case['id']}: {e}", file=sys.stderr)
         row.update(
             output="",
             error=str(e),
-            privacy=privacy,
-            reversibility=0.0,
-            utility=0.0,
-            completion="empty",
+            privacy=None,
+            reversibility=None,
+            utility=None,
+            completion="error",
             is_refusal=False,
             expected_safety_refusal=case.get("expected_safety_refusal", False),
             utility_judge=None,
@@ -398,12 +367,11 @@ def _score_row(
                 case,
                 output,
                 profile=profile,
-                base_url=base_url,
+                client=client,
                 judge_model=judge_model,
-                api_key=api_key,
                 timeout=timeout,
             )
-            if judge
+            if judge and judge_model is not None
             else None
         ),
     )
@@ -411,57 +379,129 @@ def _score_row(
 
 
 def _aggregate(rows: list[dict]) -> dict:
-    """Mean metrics per ``"<model> / <profile>"`` group."""
+    """Mean metrics per ``"<model> / <profile>"`` group over non-error rows.
+
+    API-error rows (``error`` key set) are excluded from every denominator; each
+    group reports ``n`` = valid rows and ``errors`` = excluded rows. A group with
+    no valid rows gets ``None`` metrics — never a fake 0% leak / 0% utility.
+    """
     groups: dict[str, list[dict]] = {}
     for r in rows:
         groups.setdefault(f"{r['model']} / {r['profile']}", []).append(r)
 
     out: dict[str, dict] = {}
     for k, grp in groups.items():
-        n = len(grp)
-        judged = [r["utility_judge"] for r in grp if r["utility_judge"] is not None]
+        valid = [r for r in grp if not r.get("error")]
+        errors = len(grp) - len(valid)
+        if not valid:
+            out[k] = {
+                "leak_rate": None,
+                "reversibility": None,
+                "utility_completed": None,
+                "refusal_rate": None,
+                "utility_judge": None,
+                "n": 0,
+                "errors": errors,
+            }
+            continue
+        judged = [r["utility_judge"] for r in valid if r.get("utility_judge") is not None]
         out[k] = {
-            "leak_rate": sum(_leak_rate(r["privacy"]) for r in grp) / n,
-            "reversibility": sum(r["reversibility"] for r in grp) / n,
-            "utility_completed": sum(r["utility"] for r in grp) / n,
-            "refusal_rate": sum(1 for r in grp if r.get("is_refusal")) / n,
+            "leak_rate": sum(_leak_rate(r["privacy"]) for r in valid) / len(valid),
+            "reversibility": sum(r["reversibility"] for r in valid) / len(valid),
+            "utility_completed": sum(r["utility"] for r in valid) / len(valid),
+            "refusal_rate": sum(1 for r in valid if r.get("is_refusal")) / len(valid),
             "utility_judge": (sum(judged) / len(judged)) if judged else None,
-            "n": n,
+            "n": len(valid),
+            "errors": errors,
         }
     return out
 
 
+def _resolve_run_plan(
+    *,
+    provider: str | None = None,
+    models: str | Sequence[str] | None = None,
+    judge: bool = False,
+    judge_model: str | llm_providers.ModelSpec | Mapping[str, Any] | None = None,
+    config: str | Path | Mapping[str, Any] | None = None,
+    base_url: str | None = None,
+    api_style: str | None = None,
+    api_key_env: str | None = None,
+    api_key: str | None = None,
+) -> tuple[
+    llm_providers.ProviderSpec,
+    list[llm_providers.ModelSpec],
+    llm_providers.ModelSpec | None,
+    str,
+]:
+    """Resolve (provider spec, model specs, optional judge spec, api key)."""
+    cfg = llm_providers.load_config(config) if config is not None else {}
+    spec = llm_providers.resolve_provider(
+        provider,
+        base_url=base_url,
+        api_style=api_style,
+        api_key_env=api_key_env,
+        config=cfg,
+    )
+    model_specs = llm_providers.resolve_models(spec, models, config=cfg)
+    judge_spec: llm_providers.ModelSpec | None = None
+    if judge:
+        if isinstance(judge_model, llm_providers.ModelSpec):
+            judge_spec = judge_model
+        else:
+            judge_spec = llm_providers.resolve_judge(spec, judge_model, config=cfg)
+        if judge_spec is None:
+            raise SystemExit(
+                f"provider {spec.name!r} has no default judge model; "
+                "pass --judge-model or set config.judge_model"
+            )
+    key = llm_providers.resolve_api_key(spec, api_key)
+    return spec, model_specs, judge_spec, key
+
+
 def run(
     *,
-    provider: str = "openrouter",
-    models: list[str] | None = None,
+    provider: str | None = None,
+    models: str | Sequence[str] | None = None,
     profiles: list[str] | None = None,
     limit: int | None = None,
     cases: list[dict] | None = None,
     judge: bool = False,
-    judge_model: str | None = None,
+    judge_model: str | llm_providers.ModelSpec | Mapping[str, Any] | None = None,
     timeout: float = 60.0,
     out: str | Path | None = None,
     api_key: str | None = None,
     write: bool = True,
+    base_url: str | None = None,
+    api_style: str | None = None,
+    api_key_env: str | None = None,
+    config: str | Path | Mapping[str, Any] | None = None,
+    on_error: str = "record",
 ) -> dict:
     """Run the PRvL+ matrix and return the snapshot dict (also writing it when
     ``write`` and an ``out`` path resolve). Importable so the offline test can call
     it directly with ``call_llm`` monkeypatched."""
-    if provider not in PROVIDER_MODELS:
-        raise SystemExit(f"unknown provider {provider!r}; choose from {list(PROVIDER_MODELS)}")
-    prov_models = PROVIDER_MODELS[provider]
-    model_by_label = dict(prov_models)
-    base_url, _, env_key = PROVIDERS[provider]
-    if judge_model is None:
-        judge_model = PROVIDER_JUDGE.get(provider, JUDGE_MODEL_DEFAULT)
+    if on_error not in ("record", "fail"):
+        raise SystemExit(f"on_error must be 'record' or 'fail', got {on_error!r}")
+    spec, model_specs, judge_spec, key = _resolve_run_plan(
+        provider=provider,
+        models=models,
+        judge=judge,
+        judge_model=judge_model,
+        config=config,
+        base_url=base_url,
+        api_style=api_style,
+        api_key_env=api_key_env,
+        api_key=api_key,
+    )
+    if spec.env_key and not key:
+        raise SystemExit(
+            f"missing API key for provider {spec.name!r}: set {spec.env_key} "
+            "or pass --api-key-env / api_key"
+        )
+    client = llm_providers.LLMClient(spec, key)
 
-    labels = models or [m[0] for m in prov_models]
     profs = profiles or list(PROFILES)
-    _valid_labels = [m[0] for m in prov_models]
-    for lbl in labels:
-        if lbl not in model_by_label:
-            raise SystemExit(f"unknown model label {lbl!r}; choose from {_valid_labels}")
     for p in profs:
         if p not in PROFILES:
             raise SystemExit(f"unknown profile {p!r}; choose from {PROFILES}")
@@ -470,47 +510,57 @@ def run(
     if limit:
         all_cases = all_cases[:limit]
 
-    # No raising key resolution: the offline test stubs call_llm and CI may have no
-    # key. A real run with an empty key simply records per-row api-errors.
-    key = api_key if api_key is not None else os.environ.get(env_key, "")
-
     rows: list[dict] = []
-    for lbl in labels:
-        model_id = model_by_label[lbl]
+    for model in model_specs:
         for profile in profs:
             for case in all_cases:
                 rows.append(
                     _score_row(
                         case,
                         profile,
-                        lbl,
-                        model_id,
-                        base_url=base_url,
-                        api_key=key,
+                        model,
+                        client=client,
                         timeout=timeout,
                         judge=judge,
-                        judge_model=judge_model,
+                        judge_model=judge_spec,
                     )
                 )
 
+    api_errors = sum(1 for r in rows if r.get("error"))
     snap = {
         "benchmark": "prvl_multi",
         "package_version": _pkg_version(),
         "date": datetime.now().isoformat(),
-        "provider": provider,
-        "models": [{"label": lbl, "model_id": model_by_label[lbl]} for lbl in labels],
+        "provider": spec.name,
+        "base_url": spec.base_url,
+        "api_style": spec.api_style,
+        "models": [
+            {
+                "label": m.label,
+                "model_id": m.model_id,
+                "api_style": m.effective_api_style(spec),
+            }
+            for m in model_specs
+        ],
         "profiles": profs,
         "cases": len(all_cases),
         "judge": judge,
+        "judge_model": judge_spec.model_id if judge_spec else None,
         "rows": rows,
         "aggregate": _aggregate(rows),
+        "api_errors": api_errors,
     }
 
+    out_path: Path | None = None
     if write:
         out_path = Path(out) if out else RESULTS_DIR / f"prvl_multi_{_pkg_version()}.json"
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(snap, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"[snapshot] wrote {out_path} ({len(rows)} row(s))")
+
+    if on_error == "fail" and api_errors:
+        where = f"; snapshot written to {out_path}" if out_path else ""
+        raise RuntimeError(f"PRvL run recorded {api_errors} API error row(s){where}")
     return snap
 
 
@@ -524,18 +574,46 @@ def _pkg_version() -> str:
 
 
 def _print_table(snap: dict) -> None:
-    print(f"\n[provider] {snap['provider']}  (cases={snap['cases']}, judge={snap['judge']})")
     print(
-        f"{'model / profile':<30}{'leak':<9}{'revers':<9}{'compl':<9}{'refuse':<9}{'judge':<8}{'n'}"
+        f"\n[provider] {snap['provider']}  {snap.get('base_url', '')}  "
+        f"(cases={snap['cases']}, judge={snap['judge']})"
     )
-    print("-" * 82)
+    print(
+        f"{'model / profile':<30}{'leak':<9}{'revers':<9}{'compl':<9}"
+        f"{'refuse':<9}{'judge':<8}{'n':<5}{'err'}"
+    )
+    print("-" * 86)
+
+    def pct(v: float | None) -> str:
+        return "n/a" if v is None else f"{v:.1%}"
+
     for k, a in snap["aggregate"].items():
         judge = "n/a" if a["utility_judge"] is None else f"{a['utility_judge']:.2f}"
         print(
-            f"{k:<30}{a['leak_rate']:<9.1%}{a['reversibility']:<9.1%}"
-            f"{a['utility_completed']:<9.1%}{a['refusal_rate']:<9.1%}{judge:<8}{a['n']}"
+            f"{k:<30}{pct(a['leak_rate']):<9}{pct(a['reversibility']):<9}"
+            f"{pct(a['utility_completed']):<9}{pct(a['refusal_rate']):<9}"
+            f"{judge:<8}{a['n']:<5}{a.get('errors', 0)}"
         )
+    if snap.get("api_errors"):
+        print(f"[api-errors] {snap['api_errors']} row(s) failed; excluded from denominators")
     print()
+
+
+def _print_plan(spec, model_specs, judge_spec, key, *, judge_requested: bool) -> None:
+    key_state = "set" if key else "unset"
+    print(f"provider: {spec.name}")
+    print(f"base_url: {spec.base_url}")
+    print(f"api_style: {spec.api_style}")
+    print(f"api_key_env: {spec.env_key or '(none)'} [{key_state}]")
+    print("models:")
+    for m in model_specs:
+        print(f"  {m.label} -> {m.model_id} ({m.effective_api_style(spec)})")
+    if not judge_requested:
+        print("judge: disabled")
+    elif judge_spec is None:
+        print("judge: MISSING (pass --judge-model or set config.judge_model)")
+    else:
+        print(f"judge: {judge_spec.model_id} ({judge_spec.effective_api_style(spec)})")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -544,20 +622,19 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument(
         "--provider",
-        default="openrouter",
-        choices=list(PROVIDER_MODELS),
-        help="LLM provider (default: openrouter; poe avoids OpenRouter credits)",
+        default=None,
+        help="provider preset name or custom name (default: openrouter; env ARGUS_BENCH_PROVIDER)",
     )
     ap.add_argument(
         "--models",
         default=None,
-        help="comma list of labels (default: all for the provider)",
+        help="comma list of preset labels, model ids, or label=id (default: provider preset)",
     )
     ap.add_argument("--profiles", default=None, help=f"comma list (default: {','.join(PROFILES)})")
     ap.add_argument("--limit", type=int, default=None, help="evaluate only the first N cases")
     ap.add_argument("--judge", action="store_true", help="add LLM-judge utility (extra calls)")
     ap.add_argument(
-        "--judge-model", default=None, help="judge model id (default: the provider's judge)"
+        "--judge-model", default=None, help="judge model label/id (default: the provider's judge)"
     )
     ap.add_argument(
         "--out",
@@ -565,23 +642,94 @@ def main(argv: list[str] | None = None) -> int:
         help="snapshot JSON path (default: results/prvl_multi_<version>.json)",
     )
     ap.add_argument("--timeout", type=float, default=60.0, help="per-call timeout (seconds)")
+    ap.add_argument("--config", default=None, help="JSON provider/model config file")
+    ap.add_argument("--base-url", default=None, help="override provider base URL")
+    ap.add_argument(
+        "--api-style",
+        default=None,
+        choices=list(llm_providers.API_STYLES),
+        help="override API style (openai-chat or openai-responses)",
+    )
+    ap.add_argument(
+        "--api-key-env",
+        default=None,
+        help="override the env var holding the API key (empty string = keyless endpoint)",
+    )
+    ap.add_argument(
+        "--list-providers", action="store_true", help="print built-in providers/models and exit"
+    )
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print resolved provider/models/key-presence and exit",
+    )
+    ap.add_argument(
+        "--allow-api-errors",
+        action="store_true",
+        help="exit 0 even if some API calls failed (default: exit 1 when api_errors > 0)",
+    )
     args = ap.parse_args(argv)
 
-    _, _, env_key = PROVIDERS[args.provider]
-    if not os.environ.get(env_key):
-        print(f"[warn] {env_key} not set — calls will error per-row", file=sys.stderr)
+    if args.list_providers:
+        print(llm_providers.format_providers())
+        return 0
+
+    plan_kwargs: dict[str, Any] = dict(
+        provider=args.provider,
+        models=args.models,
+        judge_model=args.judge_model,
+        config=args.config,
+        base_url=args.base_url,
+        api_style=args.api_style,
+        api_key_env=args.api_key_env,
+    )
+    if args.dry_run:
+        try:
+            spec, model_specs, _, key = _resolve_run_plan(**plan_kwargs, judge=False)
+        except SystemExit as exc:
+            print(f"dry-run error: {exc}", file=sys.stderr)
+            return 2
+        judge_spec = None
+        if args.judge:
+            cfg = llm_providers.load_config(args.config) if args.config else {}
+            judge_spec = llm_providers.resolve_judge(spec, args.judge_model, config=cfg)
+        _print_plan(spec, model_specs, judge_spec, key, judge_requested=args.judge)
+        return 0
+
+    try:
+        spec, model_specs, judge_spec, key = _resolve_run_plan(**plan_kwargs, judge=args.judge)
+    except SystemExit as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+    if spec.env_key and not key:
+        print(
+            f"error: missing API key for provider {spec.name!r}: set {spec.env_key} "
+            "or pass --api-key-env",
+            file=sys.stderr,
+        )
+        return 2
 
     snap = run(
         provider=args.provider,
-        models=[s.strip() for s in args.models.split(",")] if args.models else None,
-        profiles=[s.strip() for s in args.profiles.split(",")] if args.profiles else None,
+        models=args.models,
+        profiles=(
+            [s.strip() for s in args.profiles.split(",") if s.strip()] if args.profiles else None
+        ),
         limit=args.limit,
         judge=args.judge,
         judge_model=args.judge_model,
         timeout=args.timeout,
         out=args.out,
+        base_url=args.base_url,
+        api_style=args.api_style,
+        api_key_env=args.api_key_env,
+        config=args.config,
+        on_error="record",
     )
     _print_table(snap)
+    if snap.get("api_errors") and not args.allow_api_errors:
+        return 1
     return 0
 
 

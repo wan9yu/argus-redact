@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from tests.benchmark import prvl_multi_eval
 
 # case[0] (summarize_zh) carries this original PII; an echoing stub must leak it.
@@ -42,7 +44,9 @@ _REQUIRED_ROW_FIELDS = {
 def _run(monkeypatch, tmp_path, reply: str | None, name: str) -> tuple[dict, Path]:
     monkeypatch.setattr(prvl_multi_eval, "call_llm", lambda *a, **k: reply)
     out = tmp_path / f"prvl_{name}.json"
-    snap = prvl_multi_eval.run(models=["GPT-5"], profiles=["default"], limit=2, out=out)
+    snap = prvl_multi_eval.run(
+        models=["GPT-5"], profiles=["default"], limit=2, out=out, api_key="test-key"
+    )
     return snap, out
 
 
@@ -183,3 +187,254 @@ def test_reversibility_should_restore_operator_key_without_anchor():
     key = {"P-12345": "张三"}
     assert _reversibility(["张三"], "联系 P-12345", key, None) == 1.0
     assert _reversibility(["张三"], "没有出现假名", key, None) == 0.0
+
+
+def test_error_rows_should_be_excluded_from_metrics_and_counted(tmp_path, monkeypatch):
+    """API failures must never be scored as 0-leak / 0-utility valid rows."""
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("simulated HTTP 503")
+
+    monkeypatch.setattr(prvl_multi_eval, "call_llm", boom)
+    out = tmp_path / "prvl_error.json"
+    snap = prvl_multi_eval.run(
+        models=["GPT-5"],
+        profiles=["default"],
+        limit=2,
+        out=out,
+        api_key="test-key",
+        on_error="record",
+    )
+
+    assert snap["api_errors"] == 2
+    for row in snap["rows"]:
+        assert row["error"] == "simulated HTTP 503"
+        assert row["output"] == ""
+        assert row["privacy"] is None
+        assert row["reversibility"] is None
+        assert row["utility"] is None
+        assert row["completion"] == "error"
+        assert row["is_refusal"] is False
+
+    agg = snap["aggregate"]["GPT-5 / default"]
+    assert agg["n"] == 0 and agg["errors"] == 2
+    assert agg["leak_rate"] is None
+    assert agg["reversibility"] is None
+    assert agg["utility_completed"] is None
+    assert agg["refusal_rate"] is None
+    assert agg["utility_judge"] is None
+    assert json.loads(out.read_text(encoding="utf-8"))["api_errors"] == 2
+
+
+def test_mixed_error_and_valid_rows_should_use_valid_rows_only(tmp_path, monkeypatch):
+    calls = {"n": 0}
+
+    def flaky(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("transient failure")
+        return "Here is a concise and complete summary of the record."
+
+    monkeypatch.setattr(prvl_multi_eval, "call_llm", flaky)
+    snap = prvl_multi_eval.run(
+        models=["GPT-5"],
+        profiles=["default"],
+        limit=2,
+        out=tmp_path / "prvl_mixed.json",
+        api_key="test-key",
+    )
+    agg = snap["aggregate"]["GPT-5 / default"]
+    assert snap["api_errors"] == 1
+    assert agg["n"] == 1 and agg["errors"] == 1
+    assert agg["leak_rate"] == 0.0
+    assert agg["utility_completed"] == 1.0
+
+
+def test_on_error_fail_should_write_snapshot_before_raising(tmp_path, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("simulated failure")
+
+    monkeypatch.setattr(prvl_multi_eval, "call_llm", boom)
+    out = tmp_path / "prvl_fail.json"
+    with pytest.raises(RuntimeError, match="API error row"):
+        prvl_multi_eval.run(
+            models=["GPT-5"],
+            profiles=["default"],
+            limit=1,
+            out=out,
+            api_key="test-key",
+            on_error="fail",
+        )
+    snap = json.loads(out.read_text(encoding="utf-8"))
+    assert snap["api_errors"] == 1
+    assert snap["rows"][0]["completion"] == "error"
+
+
+def test_aggregate_should_ignore_legacy_error_rows(tmp_path, monkeypatch):
+    # The older 0.7.16 schema stored privacy={leaked:[], total:N} on error rows;
+    # filtering by the `error` marker must exclude those too.
+    def ok(*args, **kwargs):
+        return "A clean complete answer with no secrets."
+
+    monkeypatch.setattr(prvl_multi_eval, "call_llm", ok)
+    snap = prvl_multi_eval.run(
+        models=["GPT-5"],
+        profiles=["default"],
+        limit=1,
+        out=tmp_path / "prvl_ok.json",
+        api_key="test-key",
+    )
+    valid = snap["rows"][0]
+    legacy_error = {
+        "case_id": "legacy",
+        "profile": "default",
+        "model": "GPT-5",
+        "redacted": "",
+        "task_type": "reference",
+        "output": "",
+        "error": "EOF occurred in violation of protocol",
+        "privacy": {"leaked": [], "total": 42},
+        "reversibility": 0.0,
+        "utility": 0.0,
+        "completion": "empty",
+        "is_refusal": False,
+        "expected_safety_refusal": False,
+        "utility_judge": None,
+    }
+    agg = prvl_multi_eval._aggregate([valid, legacy_error])["GPT-5 / default"]
+    assert agg["n"] == 1 and agg["errors"] == 1
+    assert agg["leak_rate"] == 0.0
+
+
+def test_print_table_should_render_none_metrics_without_crashing(capsys):
+    snap = {
+        "provider": "openrouter",
+        "base_url": "https://openrouter.ai/api/v1",
+        "cases": 1,
+        "judge": False,
+        "api_errors": 1,
+        "aggregate": {
+            "GPT-5 / default": {
+                "leak_rate": None,
+                "reversibility": None,
+                "utility_completed": None,
+                "refusal_rate": None,
+                "utility_judge": None,
+                "n": 0,
+                "errors": 1,
+            }
+        },
+    }
+
+    prvl_multi_eval._print_table(snap)
+    out = capsys.readouterr().out
+    assert "n/a" in out
+    assert "1 row(s) failed" in out
+
+
+def test_cli_list_providers_should_list_opencode_go_without_network(capsys):
+    assert prvl_multi_eval.main(["--list-providers"]) == 0
+    out = capsys.readouterr().out
+    assert "opencode-go:" in out
+    assert "OPENCODE_GO_API_KEY" in out
+    assert "beam-contributor" in out
+    assert "x-opencode-session" in out
+
+
+def test_cli_dry_run_should_resolve_opencode_go_models_without_key(monkeypatch, capsys):
+    monkeypatch.delenv("OPENCODE_GO_API_KEY", raising=False)
+    assert prvl_multi_eval.main(["--provider", "opencode-go", "--dry-run"]) == 0
+    out = capsys.readouterr().out
+    assert "provider: opencode-go" in out
+    assert "api_key_env: OPENCODE_GO_API_KEY [unset]" in out
+    assert "Beam-Contributor -> beam-contributor (openai-chat)" in out
+    assert "SubQ-Savant-1.4-Free -> subq-savant-1.4-free (openai-responses)" in out
+
+
+def test_cli_dry_run_should_show_custom_models_and_judge(monkeypatch, capsys):
+    monkeypatch.delenv("MY_LLM_KEY", raising=False)
+
+    rc = prvl_multi_eval.main(
+        [
+            "--provider",
+            "custom",
+            "--base-url",
+            "https://example.test/v1",
+            "--api-key-env",
+            "MY_LLM_KEY",
+            "--models",
+            "Alpha=alpha-1,Beta=beta-2",
+            "--judge",
+            "--judge-model",
+            "alpha-1",
+            "--dry-run",
+        ]
+    )
+    assert rc == 0
+
+    out = capsys.readouterr().out
+    assert "provider: custom" in out
+    assert "alpha-1" in out and "Beta -> beta-2" in out
+    assert "api_key_env: MY_LLM_KEY [unset]" in out
+    assert "judge: alpha-1" in out
+
+
+def test_cli_should_exit_1_on_api_errors_unless_allowed(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "dummy-key")
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("simulated failure")
+
+    monkeypatch.setattr(prvl_multi_eval, "call_llm", boom)
+    out = tmp_path / "cli_err.json"
+    argv = [
+        "--provider",
+        "openrouter",
+        "--models",
+        "GPT-5",
+        "--profiles",
+        "default",
+        "--limit",
+        "1",
+        "--out",
+        str(out),
+    ]
+    assert prvl_multi_eval.main(argv) == 1
+    assert prvl_multi_eval.main([*argv, "--allow-api-errors"]) == 0
+
+
+def test_run_should_fail_fast_when_judge_requested_but_provider_has_no_judge(monkeypatch):
+    called = {"n": 0}
+
+    def should_not_call(*args, **kwargs):
+        called["n"] += 1
+        return "unexpected"
+
+    monkeypatch.setattr(prvl_multi_eval, "call_llm", should_not_call)
+    with pytest.raises(SystemExit, match="judge"):
+        prvl_multi_eval.run(
+            provider="opencode-go",
+            models=["Beam-Contributor"],
+            profiles=["default"],
+            limit=1,
+            api_key="test-key",
+            judge=True,
+            write=False,
+        )
+    assert called["n"] == 0, "judge fail-fast must happen before any API call"
+
+
+def test_cli_dry_run_should_report_missing_judge_and_exit_zero(monkeypatch, capsys):
+    monkeypatch.delenv("OPENCODE_GO_API_KEY", raising=False)
+    rc = prvl_multi_eval.main(["--provider", "opencode-go", "--judge", "--dry-run"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "judge: MISSING" in out
+
+
+def test_cli_should_cleanly_exit_2_when_judge_missing(monkeypatch, capsys):
+    rc = prvl_multi_eval.main(
+        ["--provider", "opencode-go", "--judge", "--models", "Beam-Contributor", "--limit", "1"]
+    )
+    assert rc == 2
+    assert "judge" in capsys.readouterr().err
