@@ -119,8 +119,10 @@ def test_glue_should_append_jwt_span_from_binding_and_drop_local_pem_extra():
     assert "streaming_pem_begin_present" not in lib, (
         "streaming_pem_begin_present must be unregistered"
     )
-    assert "wrap_pyfunction!(streaming::streaming_unclosed_jwt_opener_start" in lib
-    assert "wrap_pyfunction!(streaming::streaming_effective_max_buffer" in lib
+    assert re.search(
+        r"wrap_pyfunction!\(\s*streaming::streaming_unclosed_jwt_opener_start\b", lib
+    )
+    assert re.search(r"wrap_pyfunction!\(\s*streaming::streaming_effective_max_buffer\b", lib)
 
     py_rs = (_REPO_ROOT / "crates/argus-redact-py/src/streaming.rs").read_text(encoding="utf-8")
     assert "fn streaming_unclosed_jwt_opener_start" in py_rs
