@@ -98,7 +98,9 @@ class TestThreeLayerComparison:
         print("\n=== ai4privacy benchmark (200 examples) ===")
         _print_result(r)
 
-        assert r["n"] > 0
+        # n is the requested count; require at least one actual label/decision
+        # so an empty dataset iterator cannot pass with default P=R=F1=1.0.
+        assert r["tp"] + r["fp"] + r["fn"] > 0
         assert 0.0 <= r["precision"] <= 1.0 and 0.0 <= r["recall"] <= 1.0
         assert 0.0 <= r["f1"] <= 1.0 and r["docs_per_sec"] > 0
 
@@ -107,7 +109,9 @@ class TestThreeLayerComparison:
         results["ner"] = r
         _print_result(r)
 
-        assert r["n"] > 0
+        # n is the requested count; require at least one actual label/decision
+        # so an empty dataset iterator cannot pass with default P=R=F1=1.0.
+        assert r["tp"] + r["fp"] + r["fn"] > 0
         assert 0.0 <= r["precision"] <= 1.0 and 0.0 <= r["recall"] <= 1.0
         assert 0.0 <= r["f1"] <= 1.0 and r["docs_per_sec"] > 0
 

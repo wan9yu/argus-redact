@@ -300,9 +300,13 @@ _REDACT_CORPUS = [
     ),
     (
         "realistic",
-        "张三的电话13812345678",
+        "张三的电话13812345678，身份证110101199003074610",
         "zh",
-        {"person": {"strategy": "realistic"}, "phone": {"strategy": "realistic"}},
+        {
+            "person": {"strategy": "realistic"},
+            "phone": {"strategy": "realistic"},
+            "id_number": {"strategy": "realistic"},
+        },
         None,
         None,
         None,
