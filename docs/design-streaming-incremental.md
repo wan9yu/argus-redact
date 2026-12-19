@@ -103,7 +103,7 @@ a PII value straddling the checkpoint is redacted after resume, not leaked
 
 One private module in `glue/`:
 
-- `_detect_partial.py` — pure helper: `(text, prev_buffer) → (entities, residual)`.
+- `src/argus_redact/glue/_detect_partial.py` — internal (side-effect-free) helper: `(text, prev_buffer) → (entities, residual)`.
   Includes `_last_boundary_index()` (used by both `_detect_partial` and the
   redactor's incremental branch) and a `force_flush=True` switch for
   end-of-stream cases.
