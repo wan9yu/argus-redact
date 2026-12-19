@@ -25,9 +25,11 @@ from typing import TYPE_CHECKING, Any
 from argus_redact import __version__, restore
 from argus_redact._core_loader import _core
 from argus_redact.exceptions import SecurityWarning
-from argus_redact.glue.redact import _redact_impl as redact_impl
+from argus_redact.glue.redact import _redact_impl
 from argus_redact.pure.restore import RestoreGuardError
 from argus_redact.pure.wire import common_report_fields, risk_payload
+
+redact_impl = _redact_impl
 
 # ScanAborted is the cooperative-cancellation abort raised by the Rust L1 detect
 # path when a CancelToken is tripped mid-scan (see `_run_scan`). It is a PyException
