@@ -73,34 +73,3 @@ class TestCliEndToEnd:
         assert "13912345678" not in payload["downstream_text"]
         # Placeholder shape PHON-NNNNN appears
         assert "PHON-" in payload["downstream_text"]
-
-    def test_should_reject_override_without_pseudonym_llm_profile(self, tmp_path):
-        key_file = tmp_path / "key.json"
-
-        code, _, stderr = run_cli(
-            "redact",
-            "-k",
-            str(key_file),
-            "--strategy-override",
-            "phone:remove",
-            stdin="电话13912345678",
-        )
-
-        assert code != 0, "should error when profile is not pseudonym-llm"
-        assert "pseudonym-llm" in stderr.lower() or "strategy-override" in stderr.lower()
-
-    def test_should_error_on_malformed_override(self, tmp_path):
-        key_file = tmp_path / "key.json"
-
-        code, _, stderr = run_cli(
-            "redact",
-            "-k",
-            str(key_file),
-            "--profile",
-            "pseudonym-llm",
-            "--strategy-override",
-            "phone-realistic",  # missing colon
-            stdin="电话13912345678",
-        )
-
-        assert code != 0

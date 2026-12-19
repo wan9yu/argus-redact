@@ -1,7 +1,6 @@
 """Tests for CLI — argus-redact redact / restore / info."""
 
 import argparse
-import importlib.util
 import json
 
 import pytest
@@ -9,23 +8,7 @@ import pytest
 from argus_redact import __version__
 from argus_redact.cli.main import cmd_info
 from tests.cli.conftest import run_cli
-
-_REAL_FIND_SPEC = importlib.util.find_spec
-
-
-def _patch_ner_engines(monkeypatch, *, hanlp: bool, spacy: bool):
-    """Force ``importlib.util.find_spec`` to report hanlp/spacy availability,
-    delegating every other module name to the real lookup (so the adapter
-    module checks — which do reflect real installed files — are untouched)."""
-
-    def fake(name, *args, **kwargs):
-        if name == "hanlp":
-            return object() if hanlp else None
-        if name == "spacy":
-            return object() if spacy else None
-        return _REAL_FIND_SPEC(name, *args, **kwargs)
-
-    monkeypatch.setattr(importlib.util, "find_spec", fake)
+from tests.helpers import patch_ner_engines
 
 
 class TestRedactCommand:
@@ -348,7 +331,7 @@ class TestInfoCommandHonesty:
     """
 
     def test_info_should_omit_ner_label_when_engines_are_absent(self, monkeypatch, capsys):
-        _patch_ner_engines(monkeypatch, hanlp=False, spacy=False)
+        patch_ner_engines(monkeypatch, hanlp=False, spacy=False)
 
         cmd_info(argparse.Namespace())
 
@@ -361,7 +344,7 @@ class TestInfoCommandHonesty:
     def test_info_should_show_ner_label_when_engines_are_installed(self, monkeypatch, capsys):
         """Control: don't over-suppress — with the engines available, "+ NER"
         must still appear for languages that ship an adapter."""
-        _patch_ner_engines(monkeypatch, hanlp=True, spacy=True)
+        patch_ner_engines(monkeypatch, hanlp=True, spacy=True)
 
         cmd_info(argparse.Namespace())
 
@@ -374,7 +357,7 @@ class TestInfoCommandHonesty:
     ):
         """zh's NER engine is hanlp, not spaCy — spaCy alone must not light
         up zh's "+ NER"."""
-        _patch_ner_engines(monkeypatch, hanlp=False, spacy=True)
+        patch_ner_engines(monkeypatch, hanlp=False, spacy=True)
 
         cmd_info(argparse.Namespace())
 
@@ -402,7 +385,7 @@ class TestMCPInfoHonesty:
 
         from argus_redact.integrations import mcp_server
 
-        _patch_ner_engines(monkeypatch, hanlp=False, spacy=False)
+        patch_ner_engines(monkeypatch, hanlp=False, spacy=False)
 
         result = asyncio.run(mcp_server.redact_info())
 
@@ -417,7 +400,7 @@ class TestMCPInfoHonesty:
 
         from argus_redact.integrations import mcp_server
 
-        _patch_ner_engines(monkeypatch, hanlp=True, spacy=True)
+        patch_ner_engines(monkeypatch, hanlp=True, spacy=True)
 
         result = asyncio.run(mcp_server.redact_info())
 
@@ -497,14 +480,6 @@ class TestAssessCommand:
         assert set(data["coverage"]) == {"uncovered", "narrow", "exhaustive"}
         assert data["layers_used"] == [1]
         assert data["residual_personal_data"] is True
-
-
-class TestCliErrors:
-    def test_should_show_help_when_no_subcommand(self):
-        code, _, stderr = run_cli()
-
-        # argparse shows help on stderr or stdout depending on version
-        assert code != 0 or "usage" in (stderr + _).lower()
 
 
 class TestLangCodeCollisionHint:

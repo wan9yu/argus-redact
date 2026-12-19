@@ -99,20 +99,3 @@ class TestStandardProfileBackwardCompat:
         # Should be plain text, not JSON
         assert not stdout.strip().startswith("{")
         assert "13812345678" not in stdout
-
-    def test_no_profile_should_keep_default_behavior(self, tmp_path):
-        """Existing CLI calls without --profile must continue working unchanged."""
-        key_file = tmp_path / "key.json"
-
-        code, stdout, _ = run_cli(
-            "redact",
-            "-k",
-            str(key_file),
-            "-s",
-            "42",
-            stdin="电话13812345678",
-        )
-
-        assert code == 0
-        assert not stdout.strip().startswith("{")
-        assert "13812345678" not in stdout

@@ -5,30 +5,13 @@ import json
 
 import pytest
 
+from tests.helpers import patch_ner_engines
 from tests.integration.conftest import _lifespan_running, _make_app, _yield_until
 
 HAS_STARLETTE = importlib.util.find_spec("starlette") is not None
 HAS_HTTPX = importlib.util.find_spec("httpx") is not None
 
 pytestmark = pytest.mark.skipif(not HAS_STARLETTE, reason="starlette not installed")
-
-_REAL_FIND_SPEC = importlib.util.find_spec
-
-
-def _patch_ner_engines(monkeypatch, *, hanlp: bool, spacy: bool):
-    """Force ``importlib.util.find_spec`` to report hanlp/spaCy availability,
-    delegating every other name (including the adapter-module checks) to the real
-    lookup — mirrors the CLI/MCP info-honesty tests so the /info face is held to
-    the same NER-gating contract."""
-
-    def fake(name, *args, **kwargs):
-        if name == "hanlp":
-            return object() if hanlp else None
-        if name == "spacy":
-            return object() if spacy else None
-        return _REAL_FIND_SPEC(name, *args, **kwargs)
-
-    monkeypatch.setattr(importlib.util, "find_spec", fake)
 
 
 @pytest.fixture(scope="module")
@@ -307,7 +290,7 @@ class TestServerInfoHonesty:
 
         from argus_redact.server import handle_info
 
-        _patch_ner_engines(monkeypatch, hanlp=False, spacy=False)
+        patch_ner_engines(monkeypatch, hanlp=False, spacy=False)
 
         resp = asyncio.run(handle_info(None))  # pyright: ignore[reportArgumentType]
         data = json.loads(resp.body)  # pyright: ignore[reportArgumentType]
@@ -320,7 +303,7 @@ class TestServerInfoHonesty:
 
         from argus_redact.server import handle_info
 
-        _patch_ner_engines(monkeypatch, hanlp=True, spacy=True)
+        patch_ner_engines(monkeypatch, hanlp=True, spacy=True)
 
         resp = asyncio.run(handle_info(None))  # pyright: ignore[reportArgumentType]
         data = json.loads(resp.body)  # pyright: ignore[reportArgumentType]
