@@ -31,11 +31,23 @@ pub fn detect_languages(text: &str) -> Vec<String> {
         }
     }
     let mut langs = Vec::new();
-    if has_ja { langs.push("ja".into()); }
-    if has_hangul { langs.push("ko".into()); }
-    if has_cjk && !has_ja && !has_hangul { langs.push("zh".into()); }
-    if latin >= LATIN_LETTER_THRESHOLD { langs.push("en".into()); }
-    if langs.is_empty() { vec!["zh".into()] } else { langs }
+    if has_ja {
+        langs.push("ja".into());
+    }
+    if has_hangul {
+        langs.push("ko".into());
+    }
+    if has_cjk && !has_ja && !has_hangul {
+        langs.push("zh".into());
+    }
+    if latin >= LATIN_LETTER_THRESHOLD {
+        langs.push("en".into());
+    }
+    if langs.is_empty() {
+        vec!["zh".into()]
+    } else {
+        langs
+    }
 }
 
 #[cfg(test)]
@@ -45,11 +57,11 @@ mod tests {
     fn scripts() {
         assert_eq!(detect_languages(""), vec!["zh"]);
         assert_eq!(detect_languages("hello world"), vec!["en"]);
-        assert_eq!(detect_languages("ab"), vec!["zh"]);             // <3 latin
+        assert_eq!(detect_languages("ab"), vec!["zh"]); // <3 latin
         assert_eq!(detect_languages("中文测试"), vec!["zh"]);
-        assert_eq!(detect_languages("日本語"), vec!["zh"]);         // all kanji → zh
-        assert_eq!(detect_languages("こんにちは"), vec!["ja"]);     // hiragana → ja
-        assert_eq!(detect_languages("カタカナ"), vec!["ja"]);       // katakana → ja
+        assert_eq!(detect_languages("日本語"), vec!["zh"]); // all kanji → zh
+        assert_eq!(detect_languages("こんにちは"), vec!["ja"]); // hiragana → ja
+        assert_eq!(detect_languages("カタカナ"), vec!["ja"]); // katakana → ja
         assert_eq!(detect_languages("한국어"), vec!["ko"]);
         assert_eq!(detect_languages("中文 and english"), vec!["zh", "en"]);
     }

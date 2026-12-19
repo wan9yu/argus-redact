@@ -3,16 +3,16 @@ use std::collections::{HashMap, HashSet};
 use pyo3::prelude::*;
 use pyo3::types::{PyBytes, PyDict};
 
+use argus_redact_core::PatternMatch as CorePM;
 use argus_redact_core::replace::{
-    replace as core_replace, FakerFactory, FakerResolution, PseudoFactory, ReplaceArgs,
-    ReplaceSession, TypeInfo,
+    FakerFactory, FakerResolution, PseudoFactory, ReplaceArgs, ReplaceSession, TypeInfo,
+    replace as core_replace,
 };
 use argus_redact_core::seed::Salt;
 use argus_redact_core::typeinfo::{
-    build_type_info as core_build_type_info, Config as CoreConfig, EntityConfig, RegistryDefault,
-    RegistryDefaults as CoreRegistryDefaults,
+    Config as CoreConfig, EntityConfig, RegistryDefault, RegistryDefaults as CoreRegistryDefaults,
+    build_type_info as core_build_type_info,
 };
-use argus_redact_core::PatternMatch as CorePM;
 
 use crate::pseudonym::PyRandomSource;
 use crate::shake_rng::PyShakeRng;
@@ -117,10 +117,13 @@ pub(crate) fn parse_salt(salt: Option<&Bound<'_, PyAny>>) -> PyResult<Option<Sal
 /// present but not a string). The "None → absent" extraction shared verbatim by
 /// [`parse_type_info`], [`parse_config`], and [`parse_registry_defaults`].
 fn opt_str(d: &Bound<'_, PyDict>, key: &str) -> Option<String> {
-    d.get_item(key)
-        .ok()
-        .flatten()
-        .and_then(|v| if v.is_none() { None } else { v.extract::<String>().ok() })
+    d.get_item(key).ok().flatten().and_then(|v| {
+        if v.is_none() {
+            None
+        } else {
+            v.extract::<String>().ok()
+        }
+    })
 }
 
 /// Parse one per-type info dict into a [`TypeInfo`].
@@ -166,9 +169,7 @@ fn parse_type_info(d: &Bound<'_, PyDict>) -> PyResult<TypeInfo> {
 /// Build the per-type `{type_name: TypeInfo}` map from the Python `type_info`
 /// dict. Shared by `_core.replace` and `_core.redact_l1` so the two bindings
 /// adapt the Python `_build_type_info` shape identically (no field drift).
-pub(crate) fn build_info_map(
-    type_info: &Bound<'_, PyDict>,
-) -> PyResult<HashMap<String, TypeInfo>> {
+pub(crate) fn build_info_map(type_info: &Bound<'_, PyDict>) -> PyResult<HashMap<String, TypeInfo>> {
     let mut info_map: HashMap<String, TypeInfo> = HashMap::with_capacity(type_info.len());
     for (k, v) in type_info.iter() {
         let type_name: String = k.extract()?;
@@ -300,7 +301,12 @@ pub fn replace(
     signals.set_item("keep_downgraded", result.keep_downgraded)?;
     signals.set_item("mask_collisions", result.mask_collisions)?;
 
-    Ok((result.redacted, result.key, result.aliases, signals.unbind()))
+    Ok((
+        result.redacted,
+        result.key,
+        result.aliases,
+        signals.unbind(),
+    ))
 }
 
 /// Parse the Python `config` dict (`{type: {strategy, prefix, ...}}`) into the

@@ -37,7 +37,9 @@ impl PyShakeRng {
     /// `faker_reserved` callables the same seeded stream (Task 8). Kept
     /// `pub(crate)` so only the binding crate can mint instances off-band.
     pub(crate) fn new_from_bytes(seed: &[u8]) -> PyShakeRng {
-        PyShakeRng { inner: ShakeRng::new(seed) }
+        PyShakeRng {
+            inner: ShakeRng::new(seed),
+        }
     }
 }
 
@@ -45,7 +47,9 @@ impl PyShakeRng {
 impl PyShakeRng {
     #[new]
     fn new(seed: &Bound<'_, PyBytes>) -> Self {
-        PyShakeRng { inner: ShakeRng::new(seed.as_bytes()) }
+        PyShakeRng {
+            inner: ShakeRng::new(seed.as_bytes()),
+        }
     }
 
     /// Uniform integer in `[a, b]`. Mirrors Python `_ShakeRng.randint`.

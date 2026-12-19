@@ -2,8 +2,8 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
 use crate::types::PyPatternMatch;
-use argus_redact_core::{match_patterns as core_match, PatternConfig};
 use argus_redact_core::builtin_patterns as core_builtin;
+use argus_redact_core::{PatternConfig, match_patterns as core_match};
 
 /// Run all regex patterns against text, return sorted matches.
 ///
@@ -43,7 +43,13 @@ pub fn match_patterns(
             .ok()
             .flatten()
             .and_then(|v| v.extract().ok());
-        configs.push(PatternConfig { type_, pattern, check_context, group, validator });
+        configs.push(PatternConfig {
+            type_,
+            pattern,
+            check_context,
+            group,
+            validator,
+        });
     }
 
     // The dict extraction above needs the lock; the scan itself does not.
@@ -63,10 +69,18 @@ pub fn builtin_patterns(py: Python<'_>, lang: &str) -> PyResult<Py<PyList>> {
         d.set_item("label", &p.label)?;
         d.set_item("pattern", &p.pattern)?;
         d.set_item("description", &p.description)?;
-        if p.check_context { d.set_item("check_context", true)?; }
-        if let Some(g) = &p.group { d.set_item("group", g)?; }
-        if let Some(v) = &p.validator { d.set_item("validator", v)?; }
-        if p.language_neutral { d.set_item("language_neutral", true)?; }
+        if p.check_context {
+            d.set_item("check_context", true)?;
+        }
+        if let Some(g) = &p.group {
+            d.set_item("group", g)?;
+        }
+        if let Some(v) = &p.validator {
+            d.set_item("validator", v)?;
+        }
+        if p.language_neutral {
+            d.set_item("language_neutral", true)?;
+        }
         list.append(d)?;
     }
     Ok(list.into())

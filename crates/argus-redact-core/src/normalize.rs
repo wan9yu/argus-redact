@@ -393,8 +393,25 @@ fn fold_dash(c: char) -> char {
 pub(crate) fn cn_digit(c: char) -> Option<char> {
     // _CN_DIGIT_MAP (normalize.py:98-118): 19 entries -> ASCII digit char
     Some(match c {
-        '一'=>'1','二'=>'2','三'=>'3','四'=>'4','五'=>'5','六'=>'6','七'=>'7','八'=>'8','九'=>'9','零'=>'0',
-        '壹'=>'1','贰'=>'2','叁'=>'3','肆'=>'4','伍'=>'5','陆'=>'6','柒'=>'7','捌'=>'8','玖'=>'9',
+        '一' => '1',
+        '二' => '2',
+        '三' => '3',
+        '四' => '4',
+        '五' => '5',
+        '六' => '6',
+        '七' => '7',
+        '八' => '8',
+        '九' => '9',
+        '零' => '0',
+        '壹' => '1',
+        '贰' => '2',
+        '叁' => '3',
+        '肆' => '4',
+        '伍' => '5',
+        '陆' => '6',
+        '柒' => '7',
+        '捌' => '8',
+        '玖' => '9',
         _ => return None,
     })
 }
@@ -697,8 +714,11 @@ fn suppressed_nfkc_folds(chars: &[char]) -> Option<Vec<bool>> {
         // digits is a neighbour (footnote marker, fraction, unit), not part of
         // the number, and folding it fuses the two and fails the regex open.
         // `run.len()` is the run's total digit count (separators are excluded).
-        let exotic: Vec<usize> =
-            run.iter().filter(|&&(_, ex)| ex).map(|&(idx, _)| idx).collect();
+        let exotic: Vec<usize> = run
+            .iter()
+            .filter(|&&(_, ex)| ex)
+            .map(|&(idx, _)| idx)
+            .collect();
         if !exotic.is_empty() && exotic.len() * 2 <= run.len() {
             let m = mask.get_or_insert_with(|| vec![false; n]);
             for idx in exotic {
@@ -711,7 +731,10 @@ fn suppressed_nfkc_folds(chars: &[char]) -> Option<Vec<bool>> {
 
 pub(crate) fn is_digit_sep(c: char) -> bool {
     // _DIGIT_SEPS (normalize.py:120): " \t.-/，、·;；:："
-    matches!(c, ' '|'\t'|'.'|'-'|'/'|'，'|'、'|'·'|';'|'；'|':'|'：')
+    matches!(
+        c,
+        ' ' | '\t' | '.' | '-' | '/' | '，' | '、' | '·' | ';' | '；' | ':' | '：'
+    )
 }
 
 /// Per-char classification of a digit-run member, carrying the ASCII fold char
@@ -1041,10 +1064,7 @@ mod tests {
         // ASCII PII number is a MINORITY of the run (1 CJK + 11 ASCII = 12 chars).
         // It must NOT fold — folding 三→3 would merge it into the phone digits and
         // break the zh phone regex's `(?<!\d)` anchor, leaking the phone AND the name.
-        assert_eq!(
-            normalize_text("张三13800138000").0,
-            "张三13800138000"
-        );
+        assert_eq!(normalize_text("张三13800138000").0, "张三13800138000");
         // Same with a bare homograph, no name: still a lone minority → intact.
         assert_eq!(normalize_text("三13800138000").0, "三13800138000");
     }
@@ -1227,11 +1247,18 @@ mod tests {
         // of ayah, Syriac abbreviation mark, interlinear annotation, Kaithi number
         // sign). Each is stripped, so a spliced one cannot split a digit run.
         for c in ['\u{600}', '\u{6dd}', '\u{70f}', '\u{fff9}', '\u{110bd}'] {
-            assert!(is_invisible(c), "U+{:04X} (non-DI Cf) must be stripped", c as u32);
+            assert!(
+                is_invisible(c),
+                "U+{:04X} (non-DI Cf) must be stripped",
+                c as u32
+            );
         }
 
         let (out, _) = normalize_text(&format!("13800{}138000", '\u{fff9}'));
-        assert!(out.contains("13800138000"), "a non-DI Cf split a phone: {out:?}");
+        assert!(
+            out.contains("13800138000"),
+            "a non-DI Cf split a phone: {out:?}"
+        );
     }
 
     #[test]
@@ -1239,11 +1266,18 @@ mod tests {
         // ccc==0 nonspacing marks (Thai U+0E31, Malayalam U+0D00) and enclosing
         // marks (U+20DD, U+0488, U+1ABE) — missed by the ccc!=0 test, dropped now.
         for c in ['\u{e31}', '\u{d00}', '\u{20dd}', '\u{488}', '\u{1abe}'] {
-            assert!(is_droppable_mark(c), "U+{:04X} (ccc0 Mn / Me) must be droppable", c as u32);
+            assert!(
+                is_droppable_mark(c),
+                "U+{:04X} (ccc0 Mn / Me) must be droppable",
+                c as u32
+            );
         }
 
         let (out, _) = normalize_text(&format!("13800{}138000", '\u{e31}'));
-        assert!(out.contains("13800138000"), "a ccc0 mark split a phone: {out:?}");
+        assert!(
+            out.contains("13800138000"),
+            "a ccc0 mark split a phone: {out:?}"
+        );
     }
 
     #[test]
@@ -1252,25 +1286,38 @@ mod tests {
             '\u{2010}', '\u{2013}', '\u{2014}', '\u{2015}', '\u{2212}', '\u{207b}', '\u{208b}',
             '\u{301c}', '\u{ff0d}',
         ] {
-            assert_eq!(fold_dash(c), '-', "U+{:04X} should fold to ASCII '-'", c as u32);
+            assert_eq!(
+                fold_dash(c),
+                '-',
+                "U+{:04X} should fold to ASCII '-'",
+                c as u32
+            );
         }
         assert_eq!(fold_dash('-'), '-', "ASCII hyphen unchanged");
         assert_eq!(fold_dash('a'), 'a', "non-dash unchanged");
 
         let (out, _) = normalize_text("138–0013–8000"); // U+2013 en-dashes
-        assert!(out.contains("138-0013-8000"), "Unicode dash not folded to '-': {out:?}");
+        assert!(
+            out.contains("138-0013-8000"),
+            "Unicode dash not folded to '-': {out:?}"
+        );
 
         // super/subscript minus fold pre-NFKC, before NFKC would produce an
         // unfoldable U+2212.
         let (sup, _) = normalize_text("138⁻0013⁻8000"); // U+207B
-        assert!(sup.contains("138-0013-8000"), "superscript minus not folded: {sup:?}");
+        assert!(
+            sup.contains("138-0013-8000"),
+            "superscript minus not folded: {sup:?}"
+        );
     }
 
     #[test]
     fn every_default_ignorable_code_point_is_stripped() {
         for &(lo, hi) in DEFAULT_IGNORABLE_RANGES {
             for cp in lo..=hi {
-                let Some(ch) = char::from_u32(cp) else { continue };
+                let Some(ch) = char::from_u32(cp) else {
+                    continue;
+                };
                 assert!(
                     is_invisible(ch),
                     "U+{cp:04X} is Default_Ignorable but is_invisible() says otherwise"
@@ -1299,8 +1346,16 @@ mod tests {
         ] {
             let original = format!("john{carrier}doe@example.com");
             let (out, map) = normalize_text(&original);
-            assert_eq!(out, "johndoe@example.com", "carrier U+{:04X}", carrier as u32);
-            assert!(map.is_some(), "carrier U+{:04X} produced no offset map", carrier as u32);
+            assert_eq!(
+                out, "johndoe@example.com",
+                "carrier U+{:04X}",
+                carrier as u32
+            );
+            assert!(
+                map.is_some(),
+                "carrier U+{:04X} produced no offset map",
+                carrier as u32
+            );
         }
     }
 
@@ -1315,8 +1370,11 @@ mod tests {
         let (out, map) = normalize_text(original);
         assert_eq!(out, "johndoe@x.io");
         let m = map.expect("offset map");
-        let mapped =
-            map_spans_to_original(&[(0, out.chars().count())], Some(&m), original.chars().count());
+        let mapped = map_spans_to_original(
+            &[(0, out.chars().count())],
+            Some(&m),
+            original.chars().count(),
+        );
         assert_eq!(orig_slice(original, mapped[0]), original);
     }
 
@@ -1342,7 +1400,14 @@ mod tests {
         assert_eq!(a.layer1.len(), 0, "a bare 22-digit run bounds no phone");
 
         let mut split_counts = std::collections::HashSet::new();
-        for carrier in ['\u{2060}', '\u{00ad}', '\u{3164}', '\u{034f}', '\u{115f}', '\u{e0080}'] {
+        for carrier in [
+            '\u{2060}',
+            '\u{00ad}',
+            '\u{3164}',
+            '\u{034f}',
+            '\u{115f}',
+            '\u{e0080}',
+        ] {
             let split = format!("13800138000{carrier}13900139000");
             let b = crate::redact_l1::detect_l1(&split, &["zh".to_string()], &[]).unwrap();
             // Superset over the fused reading — the fan-out never detects fewer.
@@ -1380,7 +1445,10 @@ mod tests {
             .iter()
             .find(|e| e.type_ == "email")
             .expect("email entity");
-        assert_eq!(orig_slice(original, (email.start, email.end)), "john\u{034F}doe@x.io");
+        assert_eq!(
+            orig_slice(original, (email.start, email.end)),
+            "john\u{034F}doe@x.io"
+        );
     }
 
     #[test]
@@ -1500,9 +1568,13 @@ mod tests {
             .unwrap();
         assert_eq!(lead.layer1.iter().filter(|e| e.type_ == "phone").count(), 1);
         // Arm (b) trailing boundary exotic → zh phone recovered.
-        let trail = crate::redact_l1::detect_l1("电话13800138000\u{0669}", &["zh".to_string()], &[])
-            .unwrap();
-        assert_eq!(trail.layer1.iter().filter(|e| e.type_ == "phone").count(), 1);
+        let trail =
+            crate::redact_l1::detect_l1("电话13800138000\u{0669}", &["zh".to_string()], &[])
+                .unwrap();
+        assert_eq!(
+            trail.layer1.iter().filter(|e| e.type_ == "phone").count(),
+            1
+        );
         // Arm (a) interior exotic in a checksum ID → id_number recovered (folds to a
         // valid all-ASCII ID that passes the GB11643 validator).
         let interior = crate::redact_l1::detect_l1(
@@ -1521,7 +1593,11 @@ mod tests {
         let homograph =
             crate::redact_l1::detect_l1("客户张三13800138000", &["zh".to_string()], &[]).unwrap();
         assert_eq!(
-            homograph.layer1.iter().filter(|e| e.type_ == "phone").count(),
+            homograph
+                .layer1
+                .iter()
+                .filter(|e| e.type_ == "phone")
+                .count(),
             1
         );
     }
@@ -1652,7 +1728,10 @@ mod tests {
         // "日本語ですよ" must pass through unchanged (no accents to fold, voicing kept).
         assert_eq!(
             normalize_text("\u{65e5}\u{672c}\u{8a9e}\u{3067}\u{3059}\u{3088}"),
-            ("\u{65e5}\u{672c}\u{8a9e}\u{3067}\u{3059}\u{3088}".into(), None)
+            (
+                "\u{65e5}\u{672c}\u{8a9e}\u{3067}\u{3059}\u{3088}".into(),
+                None
+            )
         );
     }
 
@@ -1818,7 +1897,10 @@ mod tests {
             .map(|&(lo, hi)| hi as u32 - lo as u32 + 1)
             .sum();
         assert_eq!(DEFAULT_IGNORABLE.len(), 17);
-        assert_eq!(total, 4174, "Unicode Default_Ignorable_Code_Point cardinality");
+        assert_eq!(
+            total, 4174,
+            "Unicode Default_Ignorable_Code_Point cardinality"
+        );
     }
 
     #[test]
@@ -1832,7 +1914,11 @@ mod tests {
             .chars()
             .collect();
         for c in old {
-            assert!(is_invisible(c), "regression: U+{:04X} no longer stripped", c as u32);
+            assert!(
+                is_invisible(c),
+                "regression: U+{:04X} no longer stripped",
+                c as u32
+            );
         }
     }
 
@@ -1841,15 +1927,39 @@ mod tests {
         // The widening's payload: these render invisibly and used to survive
         // normalization, so each one was a free token-splitter.
         for c in [
-            '\u{034f}', '\u{061c}', '\u{115f}', '\u{1160}', '\u{17b4}', '\u{180b}',
-            '\u{180e}', '\u{180f}', '\u{2065}', '\u{206a}', '\u{206f}', '\u{3164}',
-            '\u{ffa0}', '\u{fff0}', '\u{fff8}', '\u{1bca0}', '\u{1d173}', '\u{1d17a}',
-            '\u{e0080}', '\u{e0fff}',
+            '\u{034f}',
+            '\u{061c}',
+            '\u{115f}',
+            '\u{1160}',
+            '\u{17b4}',
+            '\u{180b}',
+            '\u{180e}',
+            '\u{180f}',
+            '\u{2065}',
+            '\u{206a}',
+            '\u{206f}',
+            '\u{3164}',
+            '\u{ffa0}',
+            '\u{fff0}',
+            '\u{fff8}',
+            '\u{1bca0}',
+            '\u{1d173}',
+            '\u{1d17a}',
+            '\u{e0080}',
+            '\u{e0fff}',
         ] {
             assert!(is_invisible(c), "U+{:04X} should be ignorable", c as u32);
         }
         // Neighbours just outside the ranges must NOT be stripped.
-        for c in ['\u{034e}', '\u{2070}', '\u{3163}', '\u{3165}', '\u{e1000}', 'a', '中'] {
+        for c in [
+            '\u{034e}',
+            '\u{2070}',
+            '\u{3163}',
+            '\u{3165}',
+            '\u{e1000}',
+            'a',
+            '中',
+        ] {
             assert!(!is_invisible(c), "U+{:04X} must survive", c as u32);
         }
     }
@@ -1892,10 +2002,22 @@ mod tests {
         assert_eq!(normalize_text("13800138000\u{bd}").0, "13800138000\u{bd}");
         assert_eq!(normalize_text("\u{bd}13800138000").0, "\u{bd}13800138000");
         // Circled, subscript, CJK compat month, squared unit.
-        assert_eq!(normalize_text("13800138000\u{2460}").0, "13800138000\u{2460}");
-        assert_eq!(normalize_text("13800138000\u{2085}").0, "13800138000\u{2085}");
-        assert_eq!(normalize_text("13800138000\u{32c0}").0, "13800138000\u{32c0}");
-        assert_eq!(normalize_text("13800138000\u{339f}").0, "13800138000\u{339f}");
+        assert_eq!(
+            normalize_text("13800138000\u{2460}").0,
+            "13800138000\u{2460}"
+        );
+        assert_eq!(
+            normalize_text("13800138000\u{2085}").0,
+            "13800138000\u{2085}"
+        );
+        assert_eq!(
+            normalize_text("13800138000\u{32c0}").0,
+            "13800138000\u{32c0}"
+        );
+        assert_eq!(
+            normalize_text("13800138000\u{339f}").0,
+            "13800138000\u{339f}"
+        );
     }
 
     #[test]
@@ -1954,4 +2076,3 @@ mod tests {
         );
     }
 }
-

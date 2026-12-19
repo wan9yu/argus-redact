@@ -296,7 +296,9 @@ mod tests {
             .collect(); // ③=3 ⑧=8 ⓪=0 ⓪=0 ⓪=0
         let (positions, over_cap) = super::ambiguous_positions(&chars);
         assert!(over_cap, "5 exotics past a 6-digit head exceeds the cap");
-        let folded: String = super::fold_all_variant(&chars, &positions).into_iter().collect();
+        let folded: String = super::fold_all_variant(&chars, &positions)
+            .into_iter()
+            .collect();
         assert_eq!(folded, "13800138000");
     }
 
@@ -516,7 +518,9 @@ mod tests {
         let chars: Vec<char> = "138001380零零".chars().collect();
         assert_eq!(super::ambiguous_positions(&chars).0, vec![9, 10]);
         let (positions, _) = super::ambiguous_positions(&chars);
-        let folded: String = super::fold_all_variant(&chars, &positions).into_iter().collect();
+        let folded: String = super::fold_all_variant(&chars, &positions)
+            .into_iter()
+            .collect();
         assert_eq!(folded, "13800138000");
     }
 }

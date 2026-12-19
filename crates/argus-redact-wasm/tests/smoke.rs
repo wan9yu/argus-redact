@@ -116,7 +116,10 @@ fn non_fast_mode_rejected() {
     struct ModeOpts {
         mode: String,
     }
-    let opts = serde_wasm_bindgen::to_value(&ModeOpts { mode: "ner".to_string() }).unwrap();
+    let opts = serde_wasm_bindgen::to_value(&ModeOpts {
+        mode: "ner".to_string(),
+    })
+    .unwrap();
     let err = redact("hello", opts);
     assert!(err.is_err(), "mode='ner' must be rejected in wasm");
 }
@@ -139,7 +142,12 @@ fn realistic_without_salt_errors() {
         config: std::collections::HashMap<String, EntityCfg>,
     }
     let mut config = std::collections::HashMap::new();
-    config.insert("phone".to_string(), EntityCfg { strategy: "realistic".to_string() });
+    config.insert(
+        "phone".to_string(),
+        EntityCfg {
+            strategy: "realistic".to_string(),
+        },
+    );
     let opts = serde_wasm_bindgen::to_value(&CfgOpts {
         lang: "zh".to_string(),
         mode: "fast".to_string(),

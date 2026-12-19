@@ -27,8 +27,8 @@ use fancy_regex::Regex;
 use serde::Deserialize;
 
 use crate::evidence_detector::{
-    build_person_identifying_index, candidates_cjk, context_windows, proximity_evidence,
-    DetectorConfig,
+    DetectorConfig, build_person_identifying_index, candidates_cjk, context_windows,
+    proximity_evidence,
 };
 
 #[derive(Debug, Deserialize)]
@@ -63,8 +63,11 @@ fn zh_occupation_data() -> &'static ZhOccupationData {
 fn occupation_detector() -> &'static DetectorConfig {
     static CELL: OnceLock<DetectorConfig> = OnceLock::new();
     CELL.get_or_init(|| {
-        let names: Vec<&'static str> =
-            zh_occupation_data().occupations.iter().map(|s| s.as_str()).collect();
+        let names: Vec<&'static str> = zh_occupation_data()
+            .occupations
+            .iter()
+            .map(|s| s.as_str())
+            .collect();
         DetectorConfig::new(&names, &OCC_CUE, "job_title")
     })
 }
@@ -90,8 +93,9 @@ const OCC_SUFFIX_WORDS: &[&str] = &["主播", "经理", "教练", "医生", "护
 /// single CJK char (a likely surname) with NO occupation cue, it is a
 /// person+honorific (`李老师`, `王医生`, `张律师`) owned by the PERSON detector,
 /// NOT an occupation — see the guard in [`detect_occupation_zh`].
-const HONORIFIC_TITLES: &[&str] =
-    &["老师", "医生", "师傅", "律师", "教授", "护士", "经理", "教练", "医师", "总监", "主任"];
+const HONORIFIC_TITLES: &[&str] = &[
+    "老师", "医生", "师傅", "律师", "教授", "护士", "经理", "教练", "医师", "总监", "主任",
+];
 
 // ── CJK helper ──
 
@@ -287,8 +291,8 @@ pub fn detect_occupation_zh(
         let (before, after) = context_windows(&chars, start, end, OCC_WINDOW);
 
         // Occupation-context cue anywhere in the ±window (before OR after).
-        let cue_hit = OCC_CUE.is_match(&before).unwrap_or(false)
-            || OCC_CUE.is_match(&after).unwrap_or(false);
+        let cue_hit =
+            OCC_CUE.is_match(&before).unwrap_or(false) || OCC_CUE.is_match(&after).unwrap_or(false);
 
         // ── Honorific-person guard ──
         // A bare honorific-style title (老师/医生/…) preceded by exactly ONE CJK
@@ -357,16 +361,26 @@ mod tests {
 
     #[test]
     fn detects_occupation_with_cue() {
-        for t in ["他是一名数学老师，教高三。", "她从事软件工程师工作。", "我担任急诊科护士。"] {
+        for t in [
+            "他是一名数学老师，教高三。",
+            "她从事软件工程师工作。",
+            "我担任急诊科护士。",
+        ] {
             let hits = detect_occupation_zh(t, &[]);
-            assert!(hits.iter().any(|h| h.type_ == "job_title"), "no occupation in {t:?}: {hits:?}");
+            assert!(
+                hits.iter().any(|h| h.type_ == "job_title"),
+                "no occupation in {t:?}: {hits:?}"
+            );
         }
     }
 
     #[test]
     fn known_multichar_occupation_fires_without_cue() {
         let hits = detect_occupation_zh("他是带货主播。", &[]); // 是 is a light cue; 带货主播 is high-confidence lexicon
-        assert!(hits.iter().any(|h| h.text.contains("主播")), "带货主播 not detected: {hits:?}");
+        assert!(
+            hits.iter().any(|h| h.text.contains("主播")),
+            "带货主播 not detected: {hits:?}"
+        );
     }
 
     #[test]
@@ -374,8 +388,10 @@ mod tests {
         // 李老师/王医生 are person+honorific, NOT occupation entities.
         for t in ["李老师今天布置了作业。", "王医生很负责。"] {
             let hits = detect_occupation_zh(t, &[]);
-            assert!(hits.iter().all(|h| h.type_ != "job_title"),
-                    "honorific-person false-positive in {t:?}: {hits:?}");
+            assert!(
+                hits.iter().all(|h| h.type_ != "job_title"),
+                "honorific-person false-positive in {t:?}: {hits:?}"
+            );
         }
     }
 
@@ -432,7 +448,8 @@ mod tests {
         // heuristic + cue path works end-to-end for the long tail.
         let hits = detect_occupation_zh("他从事驯兽师这个职业。", &[]);
         assert!(
-            hits.iter().any(|h| h.text.contains("驯兽师") && h.type_ == "job_title"),
+            hits.iter()
+                .any(|h| h.text.contains("驯兽师") && h.type_ == "job_title"),
             "bare suffix-run with cue should fire: {hits:?}"
         );
     }

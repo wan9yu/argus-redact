@@ -3,11 +3,11 @@
 //! `resolve_validator`. Helpers (`luhn_check_digit`, `gb11643_check_char`, ...) stay
 //! public so the binding/tests can reuse them.
 
-use std::sync::LazyLock;
 use base64::Engine as _;
 use base64::alphabet;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 use fancy_regex::Regex;
+use std::sync::LazyLock;
 
 // ── Luhn ──────────────────────────────────────────────────────────────────
 pub fn luhn_check_digit(body: &str) -> u32 {
@@ -27,7 +27,9 @@ pub fn luhn_check_digit(body: &str) -> u32 {
 pub fn validate_luhn(value: &str) -> bool {
     let digits: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
     // 13 is the minimum plausible card length; callers needing a stricter floor (e.g. CN bank ≥16) guard separately.
-    if digits.len() < 13 { return false; }
+    if digits.len() < 13 {
+        return false;
+    }
     let (body, last) = digits.split_at(digits.len() - 1);
     luhn_check_digit(body) == last.parse::<u32>().unwrap()
 }
@@ -45,30 +47,37 @@ pub fn validate_credit_card_luhn(value: &str) -> bool {
 }
 
 const BANK_BINS: &[&str] = &[
-    "621700","621660","621662","621663","622202","622200","622208","621225",
-    "622848","622849","620059","621282","622568","622569","625912","625911",
-    "622588","622598","621483","622575","622155","622156","622157","621002",
-    "622689","622688","621691","622622","622668","622669","622670","622671",
-    "622630","622631","622632","622633","621283","621285","621286","621484",
-    "622580","622581","622582","622583","622150","622151","622152","622153",
-    "622700","622701","622690","622692",
+    "621700", "621660", "621662", "621663", "622202", "622200", "622208", "621225", "622848",
+    "622849", "620059", "621282", "622568", "622569", "625912", "625911", "622588", "622598",
+    "621483", "622575", "622155", "622156", "622157", "621002", "622689", "622688", "621691",
+    "622622", "622668", "622669", "622670", "622671", "622630", "622631", "622632", "622633",
+    "621283", "621285", "621286", "621484", "622580", "622581", "622582", "622583", "622150",
+    "622151", "622152", "622153", "622700", "622701", "622690", "622692",
 ];
 
 pub fn validate_cn_bank_card(value: &str) -> bool {
     let digits: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.len() < 16 { return false; }
-    if validate_luhn(value) { return true; }
+    if digits.len() < 16 {
+        return false;
+    }
+    if validate_luhn(value) {
+        return true;
+    }
     let prefix = &digits[..6];
     BANK_BINS.contains(&prefix)
 }
 
 // ── GB 11643 (Chinese national ID) ──────────────────────────────────────────
-const GB11643_WEIGHTS: [u32; 17] = [7,9,10,5,8,4,2,1,6,3,7,9,10,5,8,4,2];
+const GB11643_WEIGHTS: [u32; 17] = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
 const GB11643_CHECK_CHARS: &[u8] = b"10X98765432";
 
 pub fn gb11643_check_char(body17: &str) -> char {
-    let total: u32 = body17.chars().take(17).zip(GB11643_WEIGHTS.iter())
-        .map(|(c, w)| c.to_digit(10).unwrap_or(0) * w).sum();
+    let total: u32 = body17
+        .chars()
+        .take(17)
+        .zip(GB11643_WEIGHTS.iter())
+        .map(|(c, w)| c.to_digit(10).unwrap_or(0) * w)
+        .sum();
     GB11643_CHECK_CHARS[(total % 11) as usize] as char
 }
 
@@ -78,12 +87,20 @@ pub fn validate_id_number(value: &str) -> bool {
         .filter(|c| c.is_ascii_alphanumeric())
         .collect::<String>()
         .to_uppercase();
-    if value.chars().count() != 18 { return false; }
+    if value.chars().count() != 18 {
+        return false;
+    }
     let chars: Vec<char> = value.chars().collect();
-    if !chars[..17].iter().all(|c| c.is_ascii_digit()) { return false; }
+    if !chars[..17].iter().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
     let last = chars[17];
-    if !(last.is_ascii_digit() || last == 'X') { return false; }
-    if chars[0] == '0' { return false; }
+    if !(last.is_ascii_digit() || last == 'X') {
+        return false;
+    }
+    if chars[0] == '0' {
+        return false;
+    }
     let body17: String = chars[..17].iter().collect();
     gb11643_check_char(&body17) == last
 }
@@ -95,18 +112,30 @@ pub fn validate_id_number(value: &str) -> bool {
 /// Panics if `digits` contains a non-decimal character. Callers must pass a
 /// 6-digit string (guaranteed on the `validate_hkid` path by the regex).
 pub fn hkid_check_digit(letters: &str, digits: &str) -> String {
-    let pad = if letters.chars().count() == 1 { " " } else { "" };
+    let pad = if letters.chars().count() == 1 {
+        " "
+    } else {
+        ""
+    };
     let body = format!("{pad}{letters}{digits}");
     let weights = [9i32, 8, 7, 6, 5, 4, 3, 2];
     let mut total = 0i32;
     for (ch, w) in body.chars().zip(weights.iter()) {
-        let v = if ch == ' ' { 36 }
-            else if ch.is_ascii_alphabetic() { (ch as i32) - ('A' as i32) + 1 }
-            else { ch.to_digit(10).unwrap() as i32 };
+        let v = if ch == ' ' {
+            36
+        } else if ch.is_ascii_alphabetic() {
+            (ch as i32) - ('A' as i32) + 1
+        } else {
+            ch.to_digit(10).unwrap() as i32
+        };
         total += v * w;
     }
     let check = (11 - total % 11) % 11;
-    if check == 10 { "X".into() } else { check.to_string() }
+    if check == 10 {
+        "X".into()
+    } else {
+        check.to_string()
+    }
 }
 
 static HKID_BODY_RE: LazyLock<Regex> =
@@ -127,11 +156,33 @@ pub fn validate_hkid(value: &str) -> bool {
 // ── TWID ──────────────────────────────────────────────────────────────────
 fn twid_letter_code(letter: char) -> Option<u32> {
     match letter {
-        'A'=>Some(10),'B'=>Some(11),'C'=>Some(12),'D'=>Some(13),'E'=>Some(14),'F'=>Some(15),
-        'G'=>Some(16),'H'=>Some(17),'I'=>Some(34),'J'=>Some(18),'K'=>Some(19),'L'=>Some(20),
-        'M'=>Some(21),'N'=>Some(22),'O'=>Some(35),'P'=>Some(23),'Q'=>Some(24),'R'=>Some(25),
-        'S'=>Some(26),'T'=>Some(27),'U'=>Some(28),'V'=>Some(29),'W'=>Some(32),'X'=>Some(30),
-        'Y'=>Some(31),'Z'=>Some(33), _=>None,
+        'A' => Some(10),
+        'B' => Some(11),
+        'C' => Some(12),
+        'D' => Some(13),
+        'E' => Some(14),
+        'F' => Some(15),
+        'G' => Some(16),
+        'H' => Some(17),
+        'I' => Some(34),
+        'J' => Some(18),
+        'K' => Some(19),
+        'L' => Some(20),
+        'M' => Some(21),
+        'N' => Some(22),
+        'O' => Some(35),
+        'P' => Some(23),
+        'Q' => Some(24),
+        'R' => Some(25),
+        'S' => Some(26),
+        'T' => Some(27),
+        'U' => Some(28),
+        'V' => Some(29),
+        'W' => Some(32),
+        'X' => Some(30),
+        'Y' => Some(31),
+        'Z' => Some(33),
+        _ => None,
     }
 }
 
@@ -153,26 +204,43 @@ pub fn twid_check_digit(letter: char, digits: &str) -> char {
 
 pub fn validate_twid(value: &str) -> bool {
     let chars: Vec<char> = value.chars().collect();
-    if chars.len() != 10 || !chars[0].is_ascii_alphabetic()
-        || !chars[1..].iter().all(|c| c.is_ascii_digit()) { return false; }
-    if twid_letter_code(chars[0]).is_none() { return false; }
+    if chars.len() != 10
+        || !chars[0].is_ascii_alphabetic()
+        || !chars[1..].iter().all(|c| c.is_ascii_digit())
+    {
+        return false;
+    }
+    if twid_letter_code(chars[0]).is_none() {
+        return false;
+    }
     let body: String = chars[1..9].iter().collect();
     twid_check_digit(chars[0], &body) == chars[9]
 }
 
 // ── Unified Social Credit Code (MOD 31) ─────────────────────────────────────
 const CREDIT_CODE_CHARSET: &str = "0123456789ABCDEFGHJKLMNPQRTUWXY";
-const CREDIT_CODE_WEIGHTS: [u32; 17] = [1,3,9,27,19,26,16,17,20,29,25,13,8,24,10,30,28];
+const CREDIT_CODE_WEIGHTS: [u32; 17] = [
+    1, 3, 9, 27, 19, 26, 16, 17, 20, 29, 25, 13, 8, 24, 10, 30, 28,
+];
 
 fn credit_code_val(c: char) -> Option<u32> {
-    CREDIT_CODE_CHARSET.chars().position(|x| x == c).map(|i| i as u32)
+    CREDIT_CODE_CHARSET
+        .chars()
+        .position(|x| x == c)
+        .map(|i| i as u32)
 }
 
 pub fn validate_credit_code(value: &str) -> bool {
     let chars: Vec<char> = value.to_uppercase().chars().collect();
-    if chars.len() != 18 { return false; }
-    if chars.iter().any(|&c| credit_code_val(c).is_none()) { return false; }
-    let total: u32 = (0..17).map(|i| credit_code_val(chars[i]).unwrap() * CREDIT_CODE_WEIGHTS[i]).sum();
+    if chars.len() != 18 {
+        return false;
+    }
+    if chars.iter().any(|&c| credit_code_val(c).is_none()) {
+        return false;
+    }
+    let total: u32 = (0..17)
+        .map(|i| credit_code_val(chars[i]).unwrap() * CREDIT_CODE_WEIGHTS[i])
+        .sum();
     let check = (31 - total % 31) % 31;
     credit_code_val(chars[17]).unwrap() == check
 }
@@ -180,9 +248,11 @@ pub fn validate_credit_code(value: &str) -> bool {
 // ── My Number (JP) ──────────────────────────────────────────────────────────
 pub fn validate_my_number(value: &str) -> bool {
     let digits: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.chars().count() != 12 || !digits.chars().all(|c| c.is_ascii_digit()) { return false; }
+    if digits.chars().count() != 12 || !digits.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
     let d: Vec<u32> = digits.chars().map(|c| c.to_digit(10).unwrap()).collect();
-    let weights = [6u32,5,4,3,2,7,6,5,4,3,2];
+    let weights = [6u32, 5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
     let total: u32 = (0..11).map(|i| d[i] * weights[i]).sum();
     let remainder = total % 11;
     let check = if remainder <= 1 { 0 } else { 11 - remainder };
@@ -197,42 +267,122 @@ fn br_check(d: &[i32], slice_len: usize, weights: &[i32]) -> i32 {
 }
 
 pub fn validate_cpf(value: &str) -> bool {
-    let d: Vec<i32> = value.chars().filter(|c| c.is_ascii_digit())
-        .map(|c| c.to_digit(10).unwrap() as i32).collect();
-    if d.len() != 11 || d.iter().all(|&x| x == d[0]) { return false; }
-    let w1: Vec<i32> = (2..=10).rev().collect();      // 10,9,...,2
-    if d[9] != br_check(&d, 9, &w1) { return false; }
-    let w2: Vec<i32> = (2..=11).rev().collect();      // 11,10,...,2
+    let d: Vec<i32> = value
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .map(|c| c.to_digit(10).unwrap() as i32)
+        .collect();
+    if d.len() != 11 || d.iter().all(|&x| x == d[0]) {
+        return false;
+    }
+    let w1: Vec<i32> = (2..=10).rev().collect(); // 10,9,...,2
+    if d[9] != br_check(&d, 9, &w1) {
+        return false;
+    }
+    let w2: Vec<i32> = (2..=11).rev().collect(); // 11,10,...,2
     d[10] == br_check(&d, 10, &w2)
 }
 
 pub fn validate_cnpj(value: &str) -> bool {
-    let d: Vec<i32> = value.chars().filter(|c| c.is_ascii_digit())
-        .map(|c| c.to_digit(10).unwrap() as i32).collect();
-    if d.len() != 14 || d.iter().all(|&x| x == d[0]) { return false; }
-    let w1 = [5,4,3,2,9,8,7,6,5,4,3,2];
-    if d[12] != br_check(&d, 12, &w1) { return false; }
-    let w2 = [6,5,4,3,2,9,8,7,6,5,4,3,2];
+    let d: Vec<i32> = value
+        .chars()
+        .filter(|c| c.is_ascii_digit())
+        .map(|c| c.to_digit(10).unwrap() as i32)
+        .collect();
+    if d.len() != 14 || d.iter().all(|&x| x == d[0]) {
+        return false;
+    }
+    let w1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    if d[12] != br_check(&d, 12, &w1) {
+        return false;
+    }
+    let w2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
     d[13] == br_check(&d, 13, &w2)
 }
 
 // ── IBAN (mod 97) ───────────────────────────────────────────────────────────
 fn iban_expected_len(cc: &str) -> Option<usize> {
     match cc {
-        "AD"=>Some(24),"AE"=>Some(23),"AL"=>Some(28),"AT"=>Some(20),"AZ"=>Some(28),"BA"=>Some(20),
-        "BE"=>Some(16),"BG"=>Some(22),"BH"=>Some(22),"BR"=>Some(29),"BY"=>Some(28),"CH"=>Some(21),
-        "CR"=>Some(22),"CY"=>Some(28),"CZ"=>Some(24),"DE"=>Some(22),"DK"=>Some(18),"DO"=>Some(28),
-        "EE"=>Some(20),"EG"=>Some(29),"ES"=>Some(24),"FI"=>Some(18),"FO"=>Some(18),"FR"=>Some(27),
-        "GB"=>Some(22),"GE"=>Some(22),"GI"=>Some(23),"GL"=>Some(18),"GR"=>Some(27),"GT"=>Some(28),
-        "HR"=>Some(21),"HU"=>Some(28),"IE"=>Some(22),"IL"=>Some(23),"IQ"=>Some(23),"IS"=>Some(26),
-        "IT"=>Some(27),"JO"=>Some(30),"KW"=>Some(30),"KZ"=>Some(20),"LB"=>Some(28),"LC"=>Some(32),
-        "LI"=>Some(21),"LT"=>Some(20),"LU"=>Some(20),"LV"=>Some(21),"LY"=>Some(25),"MC"=>Some(27),
-        "MD"=>Some(24),"ME"=>Some(22),"MK"=>Some(19),"MR"=>Some(27),"MT"=>Some(31),"MU"=>Some(30),
-        "NL"=>Some(18),"NO"=>Some(15),"PK"=>Some(24),"PL"=>Some(28),"PS"=>Some(29),"PT"=>Some(25),
-        "QA"=>Some(29),"RO"=>Some(24),"RS"=>Some(22),"SA"=>Some(24),"SC"=>Some(31),"SD"=>Some(18),
-        "SE"=>Some(24),"SI"=>Some(19),"SK"=>Some(24),"SM"=>Some(27),"ST"=>Some(25),"SV"=>Some(28),
-        "TL"=>Some(23),"TN"=>Some(24),"TR"=>Some(26),"UA"=>Some(29),"VA"=>Some(22),"VG"=>Some(24),
-        "XK"=>Some(20), _=>None,
+        "AD" => Some(24),
+        "AE" => Some(23),
+        "AL" => Some(28),
+        "AT" => Some(20),
+        "AZ" => Some(28),
+        "BA" => Some(20),
+        "BE" => Some(16),
+        "BG" => Some(22),
+        "BH" => Some(22),
+        "BR" => Some(29),
+        "BY" => Some(28),
+        "CH" => Some(21),
+        "CR" => Some(22),
+        "CY" => Some(28),
+        "CZ" => Some(24),
+        "DE" => Some(22),
+        "DK" => Some(18),
+        "DO" => Some(28),
+        "EE" => Some(20),
+        "EG" => Some(29),
+        "ES" => Some(24),
+        "FI" => Some(18),
+        "FO" => Some(18),
+        "FR" => Some(27),
+        "GB" => Some(22),
+        "GE" => Some(22),
+        "GI" => Some(23),
+        "GL" => Some(18),
+        "GR" => Some(27),
+        "GT" => Some(28),
+        "HR" => Some(21),
+        "HU" => Some(28),
+        "IE" => Some(22),
+        "IL" => Some(23),
+        "IQ" => Some(23),
+        "IS" => Some(26),
+        "IT" => Some(27),
+        "JO" => Some(30),
+        "KW" => Some(30),
+        "KZ" => Some(20),
+        "LB" => Some(28),
+        "LC" => Some(32),
+        "LI" => Some(21),
+        "LT" => Some(20),
+        "LU" => Some(20),
+        "LV" => Some(21),
+        "LY" => Some(25),
+        "MC" => Some(27),
+        "MD" => Some(24),
+        "ME" => Some(22),
+        "MK" => Some(19),
+        "MR" => Some(27),
+        "MT" => Some(31),
+        "MU" => Some(30),
+        "NL" => Some(18),
+        "NO" => Some(15),
+        "PK" => Some(24),
+        "PL" => Some(28),
+        "PS" => Some(29),
+        "PT" => Some(25),
+        "QA" => Some(29),
+        "RO" => Some(24),
+        "RS" => Some(22),
+        "SA" => Some(24),
+        "SC" => Some(31),
+        "SD" => Some(18),
+        "SE" => Some(24),
+        "SI" => Some(19),
+        "SK" => Some(24),
+        "SM" => Some(27),
+        "ST" => Some(25),
+        "SV" => Some(28),
+        "TL" => Some(23),
+        "TN" => Some(24),
+        "TR" => Some(26),
+        "UA" => Some(29),
+        "VA" => Some(22),
+        "VG" => Some(24),
+        "XK" => Some(20),
+        _ => None,
     }
 }
 
@@ -243,7 +393,9 @@ pub fn validate_iban(value: &str) -> bool {
         .collect::<String>()
         .to_uppercase();
     let chars: Vec<char> = iban.chars().collect();
-    if chars.len() < 2 { return false; }
+    if chars.len() < 2 {
+        return false;
+    }
     let cc: String = chars[..2].iter().collect();
     match iban_expected_len(&cc) {
         Some(n) if chars.len() == n => {}
@@ -267,7 +419,11 @@ pub fn validate_iban(value: &str) -> bool {
 
 // ── Format / structural validators ──────────────────────────────────────────
 pub fn validate_email(value: &str) -> bool {
-    let local = if value.contains('@') { value.split('@').next().unwrap_or("") } else { "" };
+    let local = if value.contains('@') {
+        value.split('@').next().unwrap_or("")
+    } else {
+        ""
+    };
     !(local.contains("..") || local.starts_with('.') || local.ends_with('.'))
 }
 
@@ -284,7 +440,9 @@ pub fn validate_age(value: &str) -> bool {
 
 pub fn validate_pan(value: &str) -> bool {
     let c: Vec<char> = value.chars().collect();
-    if c.len() != 10 { return false; }
+    if c.len() != 10 {
+        return false;
+    }
     c[..5].iter().all(|x| x.is_ascii_alphabetic())
         && c[5..9].iter().all(|x| x.is_ascii_digit())
         && c[9].is_ascii_alphabetic()
@@ -293,19 +451,27 @@ pub fn validate_pan(value: &str) -> bool {
 
 pub fn validate_ssn(value: &str) -> bool {
     let digits: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.chars().count() != 9 || !digits.chars().all(|c| c.is_ascii_digit()) { return false; }
+    if digits.chars().count() != 9 || !digits.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
     let (area, group, serial) = (&digits[..3], &digits[3..5], &digits[5..]);
-    if area == "000" || group == "00" || serial == "0000" { return false; }
+    if area == "000" || group == "00" || serial == "0000" {
+        return false;
+    }
     !(area == "666" || area.parse::<u32>().unwrap() >= 900)
 }
 
 pub fn validate_itin(value: &str) -> bool {
     let digits: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.chars().count() != 9 || !digits.chars().all(|c| c.is_ascii_digit()) { return false; }
+    if digits.chars().count() != 9 || !digits.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
     let (area, group) = (&digits[..3], &digits[3..5]);
     let area: u32 = area.parse().unwrap();
     let group: u32 = group.parse().unwrap();
-    if !(900..=999).contains(&area) { return false; }
+    if !(900..=999).contains(&area) {
+        return false;
+    }
     // IRS-assigned ITIN group ranges (the middle two digits).
     (50..=65).contains(&group)
         || (70..=88).contains(&group)
@@ -316,7 +482,9 @@ pub fn validate_itin(value: &str) -> bool {
 pub fn validate_aadhaar(value: &str) -> bool {
     let digits: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
     let c: Vec<char> = digits.chars().collect();
-    if c.len() != 12 || c[0] == '0' || c[0] == '1' { return false; }
+    if c.len() != 12 || c[0] == '0' || c[0] == '1' {
+        return false;
+    }
     c.iter().all(|x| x.is_ascii_digit())
 }
 
@@ -328,7 +496,9 @@ pub fn validate_de_phone(value: &str) -> bool {
 pub fn validate_de_tax_id(value: &str) -> bool {
     let digits: String = value.chars().filter(|c| c.is_ascii_digit()).collect();
     let c: Vec<char> = digits.chars().collect();
-    if c.len() != 11 || c[0] == '0' { return false; }
+    if c.len() != 11 || c[0] == '0' {
+        return false;
+    }
     c.iter().all(|x| x.is_ascii_digit())
 }
 
@@ -397,16 +567,16 @@ pub fn validate_jwt(value: &str) -> bool {
 /// lacked: it accepted any single non-noise char as a "name", so `改成公司`,
 /// `一家公司`, and bare `有限公司` all validated (gateway P2 over-redaction, 2026-08).
 const GENERIC: &str = concat!(
-    "在去从到被给让有是的了和与把将已问看找",   // particles / prepositions / light verbs
-    "我你他她它咱们其",                          // pronouns + plural marker 们
-    "先再又也就才还并且",                        // adverbs / conjunctions
-    "一二两",                                    // small numbers
-    "家个些批间处座所名位类项块单只条张",      // measure words
-    "这那每各几整本该全此",                    // demonstratives / determiners
-    "分母子总",                                // relational: 分公司/母公司/子公司/总公司
-    "限责任股份",                              // legal-form scaffolding: 有限/责任/股份
+    "在去从到被给让有是的了和与把将已问看找", // particles / prepositions / light verbs
+    "我你他她它咱们其",                       // pronouns + plural marker 们
+    "先再又也就才还并且",                     // adverbs / conjunctions
+    "一二两",                                 // small numbers
+    "家个些批间处座所名位类项块单只条张",     // measure words
+    "这那每各几整本该全此",                   // demonstratives / determiners
+    "分母子总",                               // relational: 分公司/母公司/子公司/总公司
+    "限责任股份",                             // legal-form scaffolding: 有限/责任/股份
     "改成立挂注册为变需要上市收购兼经营运管理组搞弄做求目统来务方案调", // prose verbs / nouns
-    "下",                                      // 下 as a light locative morpheme (楼下/名下)
+    "下",                                     // 下 as a light locative morpheme (楼下/名下)
 );
 
 /// Leading verb / particle / query prefixes the L1 regex may leave inside the
@@ -418,21 +588,90 @@ const GENERIC: &str = concat!(
 /// string (`len(stripped) > len(noise)`). ORDER IS LOAD-BEARING: longest-prefix-first
 /// so a specific prefix shadows its own substring (e.g. `请查一下` before `请查`).
 const LEADING_NOISE: &[&str] = &[
-    "请查一下", "请查下", "请查", "查一下", "查下", "就职于", "供职于", "任职于",
-    "毕业于", "就读于", "就读", "考入", "考上", "去过", "到过", "这是", "那是",
-    "这个", "那个", "那里", "这里", "在", "去", "从", "到", "被", "给", "让",
-    "有", "是", "的", "了", "和", "与", "把", "将", "已", "问", "看", "找", "一下",
+    "请查一下",
+    "请查下",
+    "请查",
+    "查一下",
+    "查下",
+    "就职于",
+    "供职于",
+    "任职于",
+    "毕业于",
+    "就读于",
+    "就读",
+    "考入",
+    "考上",
+    "去过",
+    "到过",
+    "这是",
+    "那是",
+    "这个",
+    "那个",
+    "那里",
+    "这里",
+    "在",
+    "去",
+    "从",
+    "到",
+    "被",
+    "给",
+    "让",
+    "有",
+    "是",
+    "的",
+    "了",
+    "和",
+    "与",
+    "把",
+    "将",
+    "已",
+    "问",
+    "看",
+    "找",
+    "一下",
 ];
 
 const ORG_SUFFIXES: &[&str] = &[
-    "股份有限公司", "有限责任公司", "有限公司", "责任公司", "集团公司", "集团",
-    "公司", "企业", "工厂", "银行", "保险", "证券", "基金", "医院", "诊所", "药房",
-    "事务所", "研究院", "研究所", "实验室",
+    "股份有限公司",
+    "有限责任公司",
+    "有限公司",
+    "责任公司",
+    "集团公司",
+    "集团",
+    "公司",
+    "企业",
+    "工厂",
+    "银行",
+    "保险",
+    "证券",
+    "基金",
+    "医院",
+    "诊所",
+    "药房",
+    "事务所",
+    "研究院",
+    "研究所",
+    "实验室",
 ];
 
 const SCHOOL_SUFFIXES: &[&str] = &[
-    "大学", "学院", "中学", "小学", "高中", "初中", "附中", "附小", "实验学校",
-    "外国语学校", "师范学校", "职业学校", "技术学校", "幼儿园", "书院", "学堂", "党校",
+    "大学",
+    "学院",
+    "中学",
+    "小学",
+    "高中",
+    "初中",
+    "附中",
+    "附小",
+    "实验学校",
+    "外国语学校",
+    "师范学校",
+    "职业学校",
+    "技术学校",
+    "幼儿园",
+    "书院",
+    "学堂",
+    "党校",
 ];
 
 /// Strip leading-noise prefixes one per pass (longest-first), never consuming the
@@ -442,9 +681,7 @@ fn strip_leading_noise(value: &str) -> &str {
     loop {
         let mut stripped_any = false;
         for noise in LEADING_NOISE {
-            if stripped.starts_with(noise)
-                && stripped.chars().count() > noise.chars().count()
-            {
+            if stripped.starts_with(noise) && stripped.chars().count() > noise.chars().count() {
                 stripped = &stripped[noise.len()..];
                 stripped_any = true;
                 break;
@@ -490,7 +727,10 @@ pub fn validate_organization(value: &str) -> bool {
 }
 
 pub fn validate_school(value: &str) -> bool {
-    is_proper_name(name_before_suffix(strip_leading_noise(value), SCHOOL_SUFFIXES))
+    is_proper_name(name_before_suffix(
+        strip_leading_noise(value),
+        SCHOOL_SUFFIXES,
+    ))
 }
 
 // ── Dispatch ──────────────────────────────────────────────────────────────
@@ -528,12 +768,12 @@ mod tests {
 
     #[test]
     fn luhn_and_cards() {
-        assert!(validate_credit_card_luhn("4111111111111111"));   // canonical Visa test (16)
+        assert!(validate_credit_card_luhn("4111111111111111")); // canonical Visa test (16)
         assert!(!validate_credit_card_luhn("4111111111111112"));
         assert!(!validate_credit_card_luhn("4111-1111-11AB-1111"));
-        assert!(validate_credit_card_luhn("378282246310005"));    // canonical Amex test (15)
-        assert!(validate_credit_card_luhn("30569309025904"));     // canonical Diners test (14)
-        assert!(!validate_credit_card_luhn("123456789012"));      // 12 digits — below floor
+        assert!(validate_credit_card_luhn("378282246310005")); // canonical Amex test (15)
+        assert!(validate_credit_card_luhn("30569309025904")); // canonical Diners test (14)
+        assert!(!validate_credit_card_luhn("123456789012")); // 12 digits — below floor
         assert!(!validate_credit_card_luhn("12345678901234567890")); // 20 digits — above ceiling
         assert!(validate_cn_bank_card("6217000000000000")); // BIN-prefix fallback path
     }
@@ -596,7 +836,7 @@ mod tests {
 
     #[test]
     fn cn_id_and_credit_code() {
-        assert!(validate_id_number("11010519491231002X"));  // known valid GB11643 sample
+        assert!(validate_id_number("11010519491231002X")); // known valid GB11643 sample
         assert!(!validate_id_number("110105194912310021"));
         assert!(!validate_id_number("01010519491231002X")); // leading 0
     }
@@ -616,13 +856,13 @@ mod tests {
 
     #[test]
     fn iban_my_number_br() {
-        assert!(validate_iban("GB82WEST12345698765432"));   // canonical IBAN test value
+        assert!(validate_iban("GB82WEST12345698765432")); // canonical IBAN test value
         assert!(!validate_iban("GB82WEST12345698765431"));
-        assert!(!validate_my_number("1234567890"));   // 10 digits — wrong length
+        assert!(!validate_my_number("1234567890")); // 10 digits — wrong length
         assert!(!validate_my_number("12345678901a")); // non-digit
-        assert!(validate_cpf("11144477735"));         // valid CPF check digits
-        assert!(!validate_cpf("11111111111"));        // all-same rejected
-        assert!(validate_cnpj("11222333000181"));     // valid CNPJ check digits
+        assert!(validate_cpf("11144477735")); // valid CPF check digits
+        assert!(!validate_cpf("11111111111")); // all-same rejected
+        assert!(validate_cnpj("11222333000181")); // valid CNPJ check digits
         assert!(!validate_cnpj("11111111111111"));
     }
 
@@ -654,7 +894,7 @@ mod tests {
     #[test]
     fn resolve_known_and_unknown() {
         assert!(resolve_validator("ssn").is_some());
-        assert!(resolve_validator("jwt").is_some());          // ported to Rust (v0.7.7)
+        assert!(resolve_validator("jwt").is_some()); // ported to Rust (v0.7.7)
         assert!(resolve_validator("organization").is_some());
         assert!(resolve_validator("school").is_some());
         assert!(resolve_validator("nonexistent").is_none());
@@ -666,10 +906,28 @@ mod tests {
         // each match arm (a mutant deleting an arm would fall through to None).
         // Keys mirror `resolve_validator`'s arms exactly.
         for key in [
-            "credit_card_luhn", "cn_bank_card", "gb11643_mod11", "hkid", "twid",
-            "credit_code_mod31", "iban_mod97", "aadhaar", "cpf", "cnpj",
-            "my_number", "email", "pan", "ssn", "itin", "age", "de_phone", "de_tax_id",
-            "jp_phone", "jwt", "organization", "school",
+            "credit_card_luhn",
+            "cn_bank_card",
+            "gb11643_mod11",
+            "hkid",
+            "twid",
+            "credit_code_mod31",
+            "iban_mod97",
+            "aadhaar",
+            "cpf",
+            "cnpj",
+            "my_number",
+            "email",
+            "pan",
+            "ssn",
+            "itin",
+            "age",
+            "de_phone",
+            "de_tax_id",
+            "jp_phone",
+            "jwt",
+            "organization",
+            "school",
         ] {
             assert!(resolve_validator(key).is_some(), "key {key} must resolve");
         }
@@ -790,13 +1048,16 @@ mod tests {
         let cases: &[ValidatorCase] = &[
             (validate_credit_card_luhn, "4111111111111111"), // Visa test, Luhn-valid
             (validate_my_number, "100000000030"),            // JP My Number, valid
-            (validate_ssn, "123456789"),                      // valid area/group/serial
-            (validate_itin, "912701234"),                     // area 912, group 70
-            (validate_aadhaar, "234567890123"),               // 12 digits, first !=0/1
-            (validate_de_tax_id, "12345678901"),              // 11 digits, first !=0
+            (validate_ssn, "123456789"),                     // valid area/group/serial
+            (validate_itin, "912701234"),                    // area 912, group 70
+            (validate_aadhaar, "234567890123"),              // 12 digits, first !=0/1
+            (validate_de_tax_id, "12345678901"),             // 11 digits, first !=0
         ];
         for &(validate, body) in cases {
-            assert!(validate(body), "control (no separator) must validate: {body}");
+            assert!(
+                validate(body),
+                "control (no separator) must validate: {body}"
+            );
             for &sep in WS_SEPARATORS {
                 let with_sep = interleave(body, sep);
                 assert!(
@@ -818,7 +1079,10 @@ mod tests {
             (validate_iban, "GB82WEST12345698765432"),
         ];
         for &(validate, body) in cases {
-            assert!(validate(body), "control (no separator) must validate: {body}");
+            assert!(
+                validate(body),
+                "control (no separator) must validate: {body}"
+            );
             for &sep in WS_SEPARATORS {
                 let with_sep = interleave(body, sep);
                 assert!(

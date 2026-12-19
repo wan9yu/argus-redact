@@ -138,7 +138,10 @@ mod tests {
         let mut g = PseudonymGenerator::new(
             "P",
             (1, 99999),
-            ScriptedRng { values: vec![1, 2, 3], idx: 0 },
+            ScriptedRng {
+                values: vec![1, 2, 3],
+                idx: 0,
+            },
             None,
         );
         let a = g.get("Alice");
@@ -152,7 +155,10 @@ mod tests {
         let mut g = PseudonymGenerator::new(
             "P",
             (1, 99999),
-            ScriptedRng { values: vec![5, 5, 7], idx: 0 },
+            ScriptedRng {
+                values: vec![5, 5, 7],
+                idx: 0,
+            },
             None,
         );
         assert_eq!(g.get("a"), "P-00005");
@@ -166,7 +172,10 @@ mod tests {
         let mut g = PseudonymGenerator::new(
             "P",
             (1, 99999),
-            ScriptedRng { values: vec![1], idx: 0 },
+            ScriptedRng {
+                values: vec![1],
+                idx: 0,
+            },
             Some(&k),
         );
         assert_eq!(g.get("Zoe"), "P-00042"); // served from preload, no RNG draw

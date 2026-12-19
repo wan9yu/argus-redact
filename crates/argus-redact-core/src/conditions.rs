@@ -8,7 +8,7 @@ use std::sync::{LazyLock, OnceLock};
 
 use fancy_regex::Regex;
 
-use crate::evidence_detector::{detect_with, DetectorConfig};
+use crate::evidence_detector::{DetectorConfig, detect_with};
 use crate::types::PatternMatch;
 
 static CONDITION_CUE: LazyLock<Regex> = LazyLock::new(|| {
@@ -19,7 +19,11 @@ static CONDITION_CUE: LazyLock<Regex> = LazyLock::new(|| {
 fn config() -> &'static DetectorConfig {
     static CELL: OnceLock<DetectorConfig> = OnceLock::new();
     CELL.get_or_init(|| {
-        DetectorConfig::from_ron(include_str!("../data/conditions/zh.ron"), &CONDITION_CUE, "medical")
+        DetectorConfig::from_ron(
+            include_str!("../data/conditions/zh.ron"),
+            &CONDITION_CUE,
+            "medical",
+        )
     })
 }
 

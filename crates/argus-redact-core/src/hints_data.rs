@@ -144,9 +144,8 @@ pub fn command_patterns() -> &'static [Regex] {
                 } else {
                     widened
                 };
-                Regex::new(&src).unwrap_or_else(|e| {
-                    panic!("invalid command pattern {:?}: {}", cp.pattern, e)
-                })
+                Regex::new(&src)
+                    .unwrap_or_else(|e| panic!("invalid command pattern {:?}: {}", cp.pattern, e))
             })
             .collect()
     })
@@ -212,7 +211,10 @@ mod tests {
             .find(|(src, _)| src.contains("können"))
             .expect("de command pattern present");
         assert!(de.0.contains(r"\s"), "raw RON source keeps verbatim \\s");
-        assert!(!de.0.contains(r"[\s\x1c-\x1f]"), "raw RON source not widened");
+        assert!(
+            !de.0.contains(r"[\s\x1c-\x1f]"),
+            "raw RON source not widened"
+        );
     }
 
     #[test]

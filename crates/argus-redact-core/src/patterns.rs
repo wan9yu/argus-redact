@@ -1,9 +1,9 @@
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, LazyLock};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use fancy_regex::{Regex, RegexBuilder};
 
-use crate::cancel::{poll_abort, CancelFlag, DetectError};
+use crate::cancel::{CancelFlag, DetectError, poll_abort};
 use crate::reserved_range::CharOffsetCursor;
 use crate::types::PatternMatch;
 use crate::validators::resolve_validator;
@@ -20,7 +20,9 @@ pub struct PatternConfig {
 #[derive(Debug)]
 pub struct PatternError(pub String);
 impl std::fmt::Display for PatternError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{}", self.0) }
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
 }
 
 // Regex cache — compiled once, reused across calls
@@ -183,9 +185,8 @@ static FALSE_POSITIVE_PREFIX: LazyLock<Regex> = LazyLock::new(|| {
 // whether that operand is itself another same-type value (a delimiter between two
 // PII values) rather than an arithmetic term. `\s*` around the operator allows both
 // the no-space (`13800138000/13900139000`) and spaced (`4321 / 3333`) layouts.
-static FALSE_POSITIVE_SUFFIX: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^\s*[/\*\+\-=%\^]\s*(\d)").unwrap()
-});
+static FALSE_POSITIVE_SUFFIX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s*[/\*\+\-=%\^]\s*(\d)").unwrap());
 
 // Context window in characters. Call sites multiply by 3 — the max UTF-8 byte
 // length of a char — when widening byte ranges, so the slice covers ≥15 chars.
@@ -201,9 +202,13 @@ const CONTEXT_WINDOW: usize = 15;
 /// TIMEOUT (= caught), and `char_boundary_helpers_on_multibyte` pins the correct
 /// direction on HEAD.
 fn floor_char_boundary(text: &str, pos: usize) -> usize {
-    if pos >= text.len() { return text.len(); }
+    if pos >= text.len() {
+        return text.len();
+    }
     let mut i = pos;
-    while i > 0 && !text.is_char_boundary(i) { i -= 1; }
+    while i > 0 && !text.is_char_boundary(i) {
+        i -= 1;
+    }
     i
 }
 
@@ -213,9 +218,13 @@ fn floor_char_boundary(text: &str, pos: usize) -> usize {
 /// `text.len()` is always a char boundary, so the loop stops at `len` either way.
 /// The `i += 1` body mutated to `-= 1` / `*= 1` diverges → TIMEOUT (= caught).
 fn ceil_char_boundary(text: &str, pos: usize) -> usize {
-    if pos >= text.len() { return text.len(); }
+    if pos >= text.len() {
+        return text.len();
+    }
     let mut i = pos;
-    while i < text.len() && !text.is_char_boundary(i) { i += 1; }
+    while i < text.len() && !text.is_char_boundary(i) {
+        i += 1;
+    }
     i
 }
 
@@ -254,7 +263,9 @@ fn classify_false_positive(text: &str, start: usize, end: usize) -> FpKind {
         if let Some(digit) = caps.get(1) {
             // The captured digit's offset is relative to `after`, which begins at
             // `end_safe` in `text`.
-            return FpKind::Suffix { operand_start: end_safe + digit.start() };
+            return FpKind::Suffix {
+                operand_start: end_safe + digit.start(),
+            };
         }
     }
     FpKind::None
@@ -270,7 +281,10 @@ fn classify_false_positive(text: &str, start: usize, end: usize) -> FpKind {
 /// `false` (keep the existing suppression).
 fn operand_begins_same_type(re: &Regex, text: &str, operand_start: usize) -> bool {
     match re.captures_from_pos(text, operand_start) {
-        Ok(Some(caps)) => caps.get(0).map(|m| m.start() == operand_start).unwrap_or(false),
+        Ok(Some(caps)) => caps
+            .get(0)
+            .map(|m| m.start() == operand_start)
+            .unwrap_or(false),
         _ => false,
     }
 }
@@ -282,7 +296,10 @@ fn operand_begins_same_type(re: &Regex, text: &str, operand_start: usize) -> boo
 /// If `validator` names a known validator, it runs inline: a failing value is
 /// still returned but tagged `confidence = 0.3` (a near-miss) for the caller to
 /// route. Unknown validator names are a no-op (handled by the Python path).
-pub fn match_patterns(text: &str, patterns: &[PatternConfig]) -> Result<Vec<PatternMatch>, PatternError> {
+pub fn match_patterns(
+    text: &str,
+    patterns: &[PatternConfig],
+) -> Result<Vec<PatternMatch>, PatternError> {
     // Never-cancel wrapper: `cancel = None` makes the loop-top poll a no-op, so the
     // output is byte-identical to the pre-cancellation scan. The `Aborted` arm is
     // therefore unreachable — the poll can only fire when a flag is present.
@@ -373,7 +390,7 @@ fn match_patterns_impl(
                     return Err(PatternError(format!(
                         "pattern scan aborted (backtrack/overflow): {e}"
                     ))
-                    .into())
+                    .into());
                 }
             };
             // Group 0 is the whole match — always present on a successful capture.
@@ -413,7 +430,11 @@ fn match_patterns_impl(
                 Some(ref name) => resolve_validator(name).map(|f| f(&matched)),
                 None => None,
             };
-            let confidence = if validator_passed == Some(false) { 0.3 } else { 1.0 };
+            let confidence = if validator_passed == Some(false) {
+                0.3
+            } else {
+                1.0
+            };
 
             // FALSE_POSITIVE context suppression is skipped ONLY for checksum-validated matches:
             // a Luhn/MOD11-valid value is real PII, not a version/serial, and must not be suppressed
@@ -465,7 +486,13 @@ mod tests {
     use super::*;
     #[test]
     fn matches_and_char_offsets() {
-        let cfg = PatternConfig { type_: "phone".into(), pattern: r"\d{3}".into(), check_context: false, group: None, validator: None };
+        let cfg = PatternConfig {
+            type_: "phone".into(),
+            pattern: r"\d{3}".into(),
+            check_context: false,
+            group: None,
+            validator: None,
+        };
         let out = match_patterns("ab 123 cd", &[cfg]).unwrap();
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].text, "123");
@@ -480,10 +507,23 @@ mod tests {
         // A suppressed match is no longer discarded silently: it comes back at
         // confidence 0.3, which the caller routes to the near-miss channel (a hint,
         // never a redaction) — so it is visible to the L2/L3 layers.
-        let cfg = PatternConfig { type_: "phone".into(), pattern: r"\d{3}".into(), check_context: true, group: None, validator: None };
+        let cfg = PatternConfig {
+            type_: "phone".into(),
+            pattern: r"\d{3}".into(),
+            check_context: true,
+            group: None,
+            validator: None,
+        };
         let out = match_patterns("订单号123", &[cfg]).unwrap();
-        assert_eq!(out.len(), 1, "prefix-suppressed match is surfaced, not dropped");
-        assert_eq!(out[0].confidence, 0.3, "surfaced as a near-miss, not a confidence-1.0 redaction");
+        assert_eq!(
+            out.len(),
+            1,
+            "prefix-suppressed match is surfaced, not dropped"
+        );
+        assert_eq!(
+            out[0].confidence, 0.3,
+            "surfaced as a near-miss, not a confidence-1.0 redaction"
+        );
         assert_eq!(out[0].text, "123");
     }
     #[test]
@@ -501,15 +541,27 @@ mod tests {
         for text in ["driver 123", "the server 123", "however 123", "xver 123"] {
             let out = match_patterns(text, &[phone_ctx()]).unwrap();
             assert_eq!(out.len(), 1, "{text}: match dropped");
-            assert_eq!(out[0].confidence, 1.0, "{text}: falsely suppressed by a ver substring");
+            assert_eq!(
+                out[0].confidence, 1.0,
+                "{text}: falsely suppressed by a ver substring"
+            );
         }
 
         // Real prefixes still suppress: standalone Latin trigger (word-bounded) and
         // every CJK trigger (no boundary needed).
-        for text in ["version 123", "ver 123", "calculate 123", "订单号123", "编号123"] {
+        for text in [
+            "version 123",
+            "ver 123",
+            "calculate 123",
+            "订单号123",
+            "编号123",
+        ] {
             let out = match_patterns(text, &[phone_ctx()]).unwrap();
             assert_eq!(out.len(), 1, "{text}: near-miss dropped");
-            assert_eq!(out[0].confidence, 0.3, "{text}: real FP prefix should suppress");
+            assert_eq!(
+                out[0].confidence, 0.3,
+                "{text}: real FP prefix should suppress"
+            );
         }
     }
 
@@ -520,12 +572,22 @@ mod tests {
         // checksum-confirmed value — and a near-miss in an FP context stays a
         // near-miss (confidence 0.3, surfaced but never redacted).
         let cfg = PatternConfig {
-            type_: "ssn".into(), pattern: r"\d{3}-\d{2}-\d{4}".into(),
-            check_context: true, group: None, validator: Some("ssn".into()),
+            type_: "ssn".into(),
+            pattern: r"\d{3}-\d{2}-\d{4}".into(),
+            check_context: true,
+            group: None,
+            validator: Some("ssn".into()),
         };
         let out = match_patterns("订单号000-12-3456", &[cfg]).unwrap();
-        assert_eq!(out.len(), 1, "prefix-suppressed near-miss is surfaced, not dropped");
-        assert_eq!(out[0].confidence, 0.3, "stays a near-miss (never promoted to redaction)");
+        assert_eq!(
+            out.len(),
+            1,
+            "prefix-suppressed near-miss is surfaced, not dropped"
+        );
+        assert_eq!(
+            out[0].confidence, 0.3,
+            "stays a near-miss (never promoted to redaction)"
+        );
     }
     #[test]
     fn check_context_does_not_suppress_validated_match() {
@@ -533,11 +595,18 @@ mod tests {
         // context is NOT suppressed: attacker-influenceable surrounding text (here a
         // 订单号 prefix) must not evade redaction of a value confirmed real by a validator.
         let cfg = PatternConfig {
-            type_: "ssn".into(), pattern: r"\d{3}-\d{2}-\d{4}".into(),
-            check_context: true, group: None, validator: Some("ssn".into()),
+            type_: "ssn".into(),
+            pattern: r"\d{3}-\d{2}-\d{4}".into(),
+            check_context: true,
+            group: None,
+            validator: Some("ssn".into()),
         };
         let out = match_patterns("订单号123-45-6789", &[cfg]).unwrap();
-        assert_eq!(out.len(), 1, "订单号 prefix must NOT suppress a validator-passing match");
+        assert_eq!(
+            out.len(),
+            1,
+            "订单号 prefix must NOT suppress a validator-passing match"
+        );
         assert_eq!(out[0].confidence, 1.0);
         assert_eq!(out[0].text, "123-45-6789");
     }
@@ -545,8 +614,11 @@ mod tests {
     fn validator_failure_becomes_near_miss() {
         // ssn validator: 000 area is invalid → confidence 0.3, still returned
         let cfg = PatternConfig {
-            type_: "ssn".into(), pattern: r"\d{3}-\d{2}-\d{4}".into(),
-            check_context: false, group: None, validator: Some("ssn".into()),
+            type_: "ssn".into(),
+            pattern: r"\d{3}-\d{2}-\d{4}".into(),
+            check_context: false,
+            group: None,
+            validator: Some("ssn".into()),
         };
         let out = match_patterns("x 000-12-3456 y", &[cfg]).unwrap();
         assert_eq!(out.len(), 1);
@@ -555,8 +627,11 @@ mod tests {
     #[test]
     fn validator_pass_keeps_confidence_one() {
         let cfg = PatternConfig {
-            type_: "ssn".into(), pattern: r"\d{3}-\d{2}-\d{4}".into(),
-            check_context: false, group: None, validator: Some("ssn".into()),
+            type_: "ssn".into(),
+            pattern: r"\d{3}-\d{2}-\d{4}".into(),
+            check_context: false,
+            group: None,
+            validator: Some("ssn".into()),
         };
         let out = match_patterns("x 123-45-6789 y", &[cfg]).unwrap();
         assert_eq!(out.len(), 1);
@@ -566,7 +641,11 @@ mod tests {
     fn rejects_oversized_input() {
         let big = "a".repeat(crate::MAX_INPUT_SIZE + 1);
         let pats = vec![PatternConfig {
-            type_: "x".into(), pattern: "a".into(), check_context: false, group: None, validator: None,
+            type_: "x".into(),
+            pattern: "a".into(),
+            check_context: false,
+            group: None,
+            validator: None,
         }];
         assert!(match_patterns(&big, &pats).is_err());
     }
@@ -590,7 +669,11 @@ mod tests {
         // that finds nothing → Ok([]).
         let text = "a".repeat(crate::MAX_INPUT_SIZE);
         let pats = vec![PatternConfig {
-            type_: "x".into(), pattern: "Z".into(), check_context: false, group: None, validator: None,
+            type_: "x".into(),
+            pattern: "Z".into(),
+            check_context: false,
+            group: None,
+            validator: None,
         }];
         let out = match_patterns(&text, &pats).unwrap();
         assert!(out.is_empty());
@@ -603,7 +686,11 @@ mod tests {
         // through to the loop, where a zero-width pattern (`a*`) matches the empty
         // string at 0..0 and leaks a spurious empty match. HEAD returns [].
         let pats = vec![PatternConfig {
-            type_: "x".into(), pattern: "a*".into(), check_context: false, group: None, validator: None,
+            type_: "x".into(),
+            pattern: "a*".into(),
+            check_context: false,
+            group: None,
+            validator: None,
         }];
         assert!(match_patterns("", &pats).unwrap().is_empty());
         // Symmetric guard: non-empty text + empty pattern list also returns [].
@@ -617,12 +704,17 @@ mod tests {
         // with correct char offsets. A mutated advance (`==`/`+`→`-`/`*`) re-scans,
         // skips, or mis-offsets the later matches.
         let cfg = PatternConfig {
-            type_: "num".into(), pattern: r"\d{3}".into(),
-            check_context: false, group: None, validator: None,
+            type_: "num".into(),
+            pattern: r"\d{3}".into(),
+            check_context: false,
+            group: None,
+            validator: None,
         };
         let out = match_patterns("a123 b456 c789", &[cfg]).unwrap();
-        let got: Vec<(String, usize, usize)> =
-            out.iter().map(|m| (m.text.clone(), m.start, m.end)).collect();
+        let got: Vec<(String, usize, usize)> = out
+            .iter()
+            .map(|m| (m.text.clone(), m.start, m.end))
+            .collect();
         assert_eq!(
             got,
             vec![
@@ -641,8 +733,11 @@ mod tests {
         // mis-locates the group span. The `#` ensures match.start != group.start so
         // the offset arithmetic is actually exercised.
         let cfg = PatternConfig {
-            type_: "id".into(), pattern: r"#(?P<g>\d+)".into(),
-            check_context: false, group: Some("g".into()), validator: None,
+            type_: "id".into(),
+            pattern: r"#(?P<g>\d+)".into(),
+            check_context: false,
+            group: Some("g".into()),
+            validator: None,
         };
         let out = match_patterns("xx #4321 yy", &[cfg]).unwrap();
         assert_eq!(out.len(), 1);
@@ -689,12 +784,21 @@ mod tests {
         //   - arithmetic suffix " / 2" after the number → Suffix, operand digit "2".
         let t3 = "12345 / 2";
         // "12345" is bytes 0..5; the operand digit "2" is the last byte (index 8).
-        assert!(matches!(classify_false_positive(t3, 0, 5), FpKind::Suffix { operand_start: 8 }));
+        assert!(matches!(
+            classify_false_positive(t3, 0, 5),
+            FpKind::Suffix { operand_start: 8 }
+        ));
         //   - no-space suffix "/1..." → Suffix, operand digit right after the operator.
         let t4 = "13800138000/13900139000";
-        assert!(matches!(classify_false_positive(t4, 0, 11), FpKind::Suffix { operand_start: 12 }));
+        assert!(matches!(
+            classify_false_positive(t4, 0, 11),
+            FpKind::Suffix { operand_start: 12 }
+        ));
         //   - a plain number in neutral context is None.
-        assert!(matches!(classify_false_positive("call 4155551234 now", 5, 15), FpKind::None));
+        assert!(matches!(
+            classify_false_positive("call 4155551234 now", 5, 15),
+            FpKind::None
+        ));
     }
 
     #[test]
@@ -708,7 +812,11 @@ mod tests {
         assert!(!operand_begins_same_type(&re, "13800138000/2", 12));
         // A same-type value that appears only LATER (operand offset points at "5",
         // which is a lone digit, and the 11-digit run starts further on) → no release.
-        assert!(!operand_begins_same_type(&re, "13800138000/5 13900139000", 12));
+        assert!(!operand_begins_same_type(
+            &re,
+            "13800138000/5 13900139000",
+            12
+        ));
     }
 
     #[test]
@@ -717,12 +825,18 @@ mod tests {
         // operand, so the FIRST must NOT be suppressed: both come back at confidence 1.0.
         // (Reproduces the zh two-mobile leak `13800138000/13900139000`.)
         let cfg = PatternConfig {
-            type_: "phone".into(), pattern: r"\d{11}".into(),
-            check_context: true, group: None, validator: None,
+            type_: "phone".into(),
+            pattern: r"\d{11}".into(),
+            check_context: true,
+            group: None,
+            validator: None,
         };
         let out = match_patterns("13800138000/13900139000", &[cfg]).unwrap();
         assert_eq!(out.len(), 2, "both same-type values are kept");
-        assert!(out.iter().all(|m| m.confidence == 1.0), "neither is downgraded to a near-miss");
+        assert!(
+            out.iter().all(|m| m.confidence == 1.0),
+            "neither is downgraded to a near-miss"
+        );
         assert_eq!(out[0].text, "13800138000");
         assert_eq!(out[1].text, "13900139000");
     }
@@ -733,8 +847,11 @@ mod tests {
         // sides — must behave identically: the operand right after " / " is a same-type
         // value, so the leading value is kept at confidence 1.0.
         let cfg = PatternConfig {
-            type_: "phone".into(), pattern: r"\d{4}".into(),
-            check_context: true, group: None, validator: None,
+            type_: "phone".into(),
+            pattern: r"\d{4}".into(),
+            check_context: true,
+            group: None,
+            validator: None,
         };
         let out = match_patterns("4321 / 3333", &[cfg]).unwrap();
         assert_eq!(out.len(), 2, "spaced same-type operand keeps both values");
@@ -747,12 +864,18 @@ mod tests {
         // 11-digit value) must STILL be suppressed — surfaced as a near-miss (0.3), not
         // redacted. This is the precision control the same-type release must not break.
         let cfg = PatternConfig {
-            type_: "phone".into(), pattern: r"\d{11}".into(),
-            check_context: true, group: None, validator: None,
+            type_: "phone".into(),
+            pattern: r"\d{11}".into(),
+            check_context: true,
+            group: None,
+            validator: None,
         };
         let out = match_patterns("13800138000 * 5", &[cfg]).unwrap();
         assert_eq!(out.len(), 1, "the leading value is still recognised…");
-        assert_eq!(out[0].confidence, 0.3, "…but stays a suppressed near-miss (arithmetic operand)");
+        assert_eq!(
+            out[0].confidence, 0.3,
+            "…but stays a suppressed near-miss (arithmetic operand)"
+        );
     }
 
     #[test]
@@ -764,7 +887,9 @@ mod tests {
         let zh_mobile = PatternConfig {
             type_: "phone".into(),
             pattern: r"(?<![0-9])(?:\+86)?1[3-9]\d(?:[\s-]?\d){8}(?![0-9])".into(),
-            check_context: true, group: None, validator: None,
+            check_context: true,
+            group: None,
+            validator: None,
         };
         let out = match_patterns("13800138000/13900139000", &[zh_mobile]).unwrap();
         assert_eq!(out.len(), 2, "zh two-mobile delimiter releases both");
@@ -773,7 +898,9 @@ mod tests {
         let ipv4 = PatternConfig {
             type_: "ip_address".into(),
             pattern: r"(?<![0-9.])(?:\d{1,3}\.){3}\d{1,3}(?![0-9.])".into(),
-            check_context: true, group: None, validator: None,
+            check_context: true,
+            group: None,
+            validator: None,
         };
         // Two IPs separated by " - " (a range) — the operand IP is same-type → keep both.
         let out = match_patterns("10.0.0.1 - 10.0.0.2", &[ipv4]).unwrap();
@@ -879,19 +1006,19 @@ mod tests {
         let cases = [
             "",
             "no pii here at all",
-            "529.982.247-25",                       // valid CPF, bare
-            "CPF 529.982.247-25 end",               // CPF mid-string
-            "52998224725",                          // valid CPF, no separators
-            "5299822472599999",                     // CPF digits inside a longer run
-            "11.222.333/0001-81",                   // valid CNPJ
-            "1234 5678 9018",                       // valid My Number
-            "123456789012345678",                   // 18-digit run (id-shaped, over-long for cpf/cnpj/my)
-            "4111111111111111",                     // 16-digit card
-            "ABCPD1234E",                           // valid PAN, bare
-            "xABCPD1234Ex",                         // PAN flanked by letters (must NOT match)
-            "529.982.247-2511.222.333/0001-81",     // two IDs adjacent
+            "529.982.247-25",                   // valid CPF, bare
+            "CPF 529.982.247-25 end",           // CPF mid-string
+            "52998224725",                      // valid CPF, no separators
+            "5299822472599999",                 // CPF digits inside a longer run
+            "11.222.333/0001-81",               // valid CNPJ
+            "1234 5678 9018",                   // valid My Number
+            "123456789012345678", // 18-digit run (id-shaped, over-long for cpf/cnpj/my)
+            "4111111111111111",   // 16-digit card
+            "ABCPD1234E",         // valid PAN, bare
+            "xABCPD1234Ex",       // PAN flanked by letters (must NOT match)
+            "529.982.247-2511.222.333/0001-81", // two IDs adjacent
             "客户手机13812345678，身份证110101199003074610",
-            "version 1.2.3.4 order 000-12-3456",    // FP-context + failing SSN near-miss
+            "version 1.2.3.4 order 000-12-3456", // FP-context + failing SSN near-miss
         ];
         for text in cases {
             assert_eq!(
@@ -910,16 +1037,19 @@ mod tests {
         // The prefilter-gated scan must equal the prefilter-free reference on every
         // one — any divergence means the gate changed detection output.
         let pats = all_builtin_configs();
-        let alphabet: Vec<char> =
-            "0123456789ABCDEFabcdef .-/:XYZ王".chars().collect();
+        let alphabet: Vec<char> = "0123456789ABCDEFabcdef .-/:XYZ王".chars().collect();
         let mut state: u64 = 0x9E3779B97F4A7C15;
         let mut next = || {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (state >> 33) as usize
         };
         for _ in 0..1500 {
             let len = next() % 40;
-            let s: String = (0..len).map(|_| alphabet[next() % alphabet.len()]).collect();
+            let s: String = (0..len)
+                .map(|_| alphabet[next() % alphabet.len()])
+                .collect();
             assert_eq!(
                 gated(&s, &pats),
                 reference(&s, &pats),
@@ -941,7 +1071,10 @@ mod tests {
         // changes the match — those survivors cannot be killed by any input.)
         let t = format!("version{}1.2.3.4", " ".repeat(25));
         let numstart = t.find("1.2.3.4").unwrap();
-        assert!(matches!(classify_false_positive(&t, numstart, numstart + 7), FpKind::Prefix));
+        assert!(matches!(
+            classify_false_positive(&t, numstart, numstart + 7),
+            FpKind::Prefix
+        ));
     }
 
     // ── Cooperative cancellation (base scan) ─────────────────────────────────
@@ -1000,4 +1133,3 @@ mod tests {
         assert!(matches!(out, Err(DetectError::Aborted)));
     }
 }
-

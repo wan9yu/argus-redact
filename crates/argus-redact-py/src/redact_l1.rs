@@ -26,22 +26,21 @@ use std::collections::{HashMap, HashSet};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
 
+use argus_redact_core::PatternMatch as CorePM;
 use argus_redact_core::cancel::{CancelFlag, DetectError};
 use argus_redact_core::coverage::{
-    restore_lost_coverage as core_restore_lost_coverage, FilterScope,
+    FilterScope, restore_lost_coverage as core_restore_lost_coverage,
 };
 use argus_redact_core::hints::{
-    filter_self_reference as core_filter_self_reference,
+    Hint, HintKind, filter_self_reference as core_filter_self_reference,
     get_person_threshold as core_get_person_threshold, produce_hints_l1 as core_produce_hints_l1,
-    Hint, HintKind,
 };
+use argus_redact_core::redact_l1::RedactL1Args;
 use argus_redact_core::redact_l1::{
     detect_l1_cancellable as core_detect_l1_cancellable, redact_l1 as core_redact_l1,
 };
-use argus_redact_core::redact_l1::RedactL1Args;
-use argus_redact_core::PatternMatch as CorePM;
 
-use crate::replace::{build_faker_factory, build_info_map, parse_salt, PyPseudoFactory};
+use crate::replace::{PyPseudoFactory, build_faker_factory, build_info_map, parse_salt};
 use crate::types::PyPatternMatch;
 
 // ── Hint ↔ _types.Hint conversion ─────────────────────────────────────────────
@@ -52,9 +51,7 @@ use crate::types::PyPatternMatch;
 /// builds the `data` dict with the exact value types Python uses so the frozen
 /// dataclass compares `==` to Python `produce_hints` output.
 fn hint_to_py<'py>(py: Python<'py>, hint: &Hint) -> PyResult<Bound<'py, PyAny>> {
-    let hint_cls = py
-        .import("argus_redact._types")?
-        .getattr("Hint")?;
+    let hint_cls = py.import("argus_redact._types")?.getattr("Hint")?;
     let data = PyDict::new(py);
     let mut region: (i64, i64) = (0, 0);
     let type_name: &str = match &hint.kind {
@@ -63,7 +60,12 @@ fn hint_to_py<'py>(py: Python<'py>, hint: &Hint) -> PyResult<Bound<'py, PyAny>> 
             data.set_item("count", *count)?;
             "pii_density"
         }
-        HintKind::NearMissFormat { original_type, text, start, end } => {
+        HintKind::NearMissFormat {
+            original_type,
+            text,
+            start,
+            end,
+        } => {
             data.set_item("original_type", original_type)?;
             data.set_item("text", text)?;
             region = (*start as i64, *end as i64);
@@ -265,23 +267,46 @@ pub fn detect_l1<'py>(
     let result = py
         .detach(|| core_detect_l1_cancellable(text, &lang, &names, flag.as_ref()))
         .map_err(map_detect_error)?;
-    let layer1: Vec<PyPatternMatch> =
-        result.layer1.into_iter().map(PyPatternMatch::from).collect();
-    let person: Vec<PyPatternMatch> =
-        result.person.into_iter().map(PyPatternMatch::from).collect();
-    let regions: Vec<PyPatternMatch> =
-        result.regions.into_iter().map(PyPatternMatch::from).collect();
-    let job_titles: Vec<PyPatternMatch> =
-        result.job_titles.into_iter().map(PyPatternMatch::from).collect();
-    let framework: Vec<PyPatternMatch> =
-        result.framework.into_iter().map(PyPatternMatch::from).collect();
+    let layer1: Vec<PyPatternMatch> = result
+        .layer1
+        .into_iter()
+        .map(PyPatternMatch::from)
+        .collect();
+    let person: Vec<PyPatternMatch> = result
+        .person
+        .into_iter()
+        .map(PyPatternMatch::from)
+        .collect();
+    let regions: Vec<PyPatternMatch> = result
+        .regions
+        .into_iter()
+        .map(PyPatternMatch::from)
+        .collect();
+    let job_titles: Vec<PyPatternMatch> = result
+        .job_titles
+        .into_iter()
+        .map(PyPatternMatch::from)
+        .collect();
+    let framework: Vec<PyPatternMatch> = result
+        .framework
+        .into_iter()
+        .map(PyPatternMatch::from)
+        .collect();
     let hints = hints_to_py(py, &result.hints)?;
     let near_misses: Vec<PyPatternMatch> = result
         .near_misses
         .into_iter()
         .map(PyPatternMatch::from)
         .collect();
-    Ok((layer1, person, regions, job_titles, framework, hints, near_misses))
+    Ok((
+        layer1,
+        person,
+        regions,
+        job_titles,
+        framework,
+        hints,
+        near_misses,
+    ))
 }
 
 // ── redact_l1 ─────────────────────────────────────────────────────────────────
@@ -432,5 +457,8 @@ pub fn restore_lost_coverage(
     let scope = FilterScope::new(keep.as_ref(), drop.as_ref(), drop_self_reference);
     let (out, restored) =
         core_restore_lost_coverage(&core_pre, &merged_spans, core_filtered, &scope, text);
-    Ok((out.into_iter().map(PyPatternMatch::from).collect(), restored))
+    Ok((
+        out.into_iter().map(PyPatternMatch::from).collect(),
+        restored,
+    ))
 }

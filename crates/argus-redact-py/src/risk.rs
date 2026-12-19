@@ -7,14 +7,14 @@ use pyo3::prelude::*;
 use argus_redact_core::risk::assess_risk as core_assess_risk;
 
 type RiskTuple = (
-    f64,             // score
-    String,          // level
+    f64,                // score
+    String,             // level
     Vec<(String, i64)>, // entities (type, sensitivity) in input order
-    Vec<String>,     // reasons
-    Vec<String>,     // pipl_articles
-    bool,            // gdpr_special_category
-    Vec<String>,     // hipaa_categories
-    bool,            // gdpr_art10 (appended at the last index — v0.8.10)
+    Vec<String>,        // reasons
+    Vec<String>,        // pipl_articles
+    bool,               // gdpr_special_category
+    Vec<String>,        // hipaa_categories
+    bool,               // gdpr_art10 (appended at the last index — v0.8.10)
 );
 
 #[pyfunction]

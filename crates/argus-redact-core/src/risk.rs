@@ -99,9 +99,7 @@ pub fn assess_risk(entities: &[(String, i64)], lang: &str) -> RiskOut {
             .any(|t| sensitive.contains(*t) || SELF_REF_EXTRA.contains(t))
         {
             score += 0.15;
-            reasons.push(
-                "self-reference amplification: PII directly linked to user".to_string(),
-            );
+            reasons.push("self-reference amplification: PII directly linked to user".to_string());
         }
     }
 
@@ -191,10 +189,11 @@ mod tests {
         let r = assess_risk(&[("phone".into(), 3), ("phone".into(), 3)], "zh");
         assert_eq!(r.score, 0.75);
         assert_eq!(r.level, "high");
-        assert!(!r
-            .reasons
-            .iter()
-            .any(|x| x == "multiple high/critical entities detected"));
+        assert!(
+            !r.reasons
+                .iter()
+                .any(|x| x == "multiple high/critical entities detected")
+        );
     }
 
     #[test]
@@ -205,10 +204,11 @@ mod tests {
         let r = assess_risk(&[("phone".into(), 3), ("bank_card".into(), 3)], "zh");
         assert_eq!(r.score, 0.85);
         assert_eq!(r.level, "critical");
-        assert!(r
-            .reasons
-            .iter()
-            .any(|x| x == "multiple high/critical entities detected"));
+        assert!(
+            r.reasons
+                .iter()
+                .any(|x| x == "multiple high/critical entities detected")
+        );
     }
 
     #[test]

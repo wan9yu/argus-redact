@@ -46,7 +46,6 @@ pub fn streaming_last_boundary_index(text: &str) -> isize {
     core_last_boundary_index(text)
 }
 
-
 /// Pick the streaming emit cut for a buffer whose char content is `text`. Returns
 /// `(cut, redetect)`.
 ///

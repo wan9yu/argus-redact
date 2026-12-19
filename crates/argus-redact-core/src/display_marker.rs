@@ -4,7 +4,6 @@
 
 use std::sync::LazyLock;
 
-
 use crate::sharded::{Bound, ShardedMatcher};
 
 /// Default display marker (U+24D5 CIRCLED LATIN SMALL LETTER F).
@@ -12,7 +11,7 @@ pub const DEFAULT_DISPLAY_MARKER: &str = "ⓕ";
 
 /// Preset marker names and their corresponding marker strings.
 pub const DISPLAY_MARKER_PRESETS: &[(&str, &str)] = &[
-    ("circled_f", "ⓕ"),    // default, U+24D5
+    ("circled_f", "ⓕ"),     // default, U+24D5
     ("superscript_s", "ˢ"), // U+02E2
     ("asterisk", "*"),
     ("chinese", "(假)"),
@@ -26,7 +25,10 @@ pub const DISPLAY_MARKER_PRESETS: &[(&str, &str)] = &[
 /// DISPLAY_MARKER_PRESETS) are NOT included. Computed once at first access.
 pub static PRESET_MARKER_CHARS: LazyLock<Vec<char>> = LazyLock::new(|| {
     let mut chars: Vec<char> = DISPLAY_MARKER_PRESETS
-        .iter().flat_map(|(_, v)| v.chars()).filter(|c| *c != '\0').collect();
+        .iter()
+        .flat_map(|(_, v)| v.chars())
+        .filter(|c| *c != '\0')
+        .collect();
     let mut seen = std::collections::HashSet::new();
     chars.retain(|c| seen.insert(*c));
     chars
@@ -61,7 +63,8 @@ pub fn mark_for_display(text: &str, key_fakes: &[String], marker: Option<&str>) 
     // collisions (e.g. "张" matching inside "张明") — and, because BOTH halves of
     // the mark/strip pair get their ordering from the same constructor, the two
     // can no longer drift apart.
-    let matcher = ShardedMatcher::new(key_fakes, Bound::None).expect("display_marker: invalid regex");
+    let matcher =
+        ShardedMatcher::new(key_fakes, Bound::None).expect("display_marker: invalid regex");
     let m_clone = m.clone();
 
     let mut result = String::with_capacity(text.len() + text.len() / 4);
@@ -105,7 +108,11 @@ pub fn strip_display_markers(text: &str, marker: Option<&str>) -> String {
 /// matched fake token, never anywhere else in `text`. Unrelated occurrences of
 /// the marker character (unconnected markdown, a masked value's internal
 /// characters, etc.) are left untouched.
-pub fn strip_display_markers_scoped(text: &str, key_fakes: &[String], marker: Option<&str>) -> String {
+pub fn strip_display_markers_scoped(
+    text: &str,
+    key_fakes: &[String],
+    marker: Option<&str>,
+) -> String {
     let m = resolve_marker(marker);
     if m.is_empty() || key_fakes.is_empty() {
         return text.to_string();
@@ -113,7 +120,8 @@ pub fn strip_display_markers_scoped(text: &str, key_fakes: &[String], marker: Op
 
     // Same constructor as mark_for_display, therefore the same longest-first
     // ordering, therefore the same token match at any given position.
-    let matcher = ShardedMatcher::new(key_fakes, Bound::None).expect("display_marker: invalid regex");
+    let matcher =
+        ShardedMatcher::new(key_fakes, Bound::None).expect("display_marker: invalid regex");
 
     let mut result = String::with_capacity(text.len());
     let mut last_end = 0;

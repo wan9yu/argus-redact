@@ -7,7 +7,7 @@ use std::sync::{LazyLock, OnceLock};
 
 use fancy_regex::Regex;
 
-use crate::evidence_detector::{detect_with, DetectorConfig};
+use crate::evidence_detector::{DetectorConfig, detect_with};
 use crate::types::PatternMatch;
 
 static HOBBY_CUE: LazyLock<Regex> = LazyLock::new(|| {

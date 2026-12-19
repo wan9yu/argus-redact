@@ -45,7 +45,10 @@ fn build_patterns(overrides: Option<&HashMap<String, Vec<String>>>) -> Vec<(Stri
         ("phone_landline_zh", r"(?<!\d)099-?\d{8}(?!\d)".to_string()),
         ("id_number_zh", r"(?<!\d)999\d{14}[\dX](?!\d)".to_string()),
         ("bank_card_zh", r"(?<!\d)999999\d{10}(?!\d)".to_string()),
-        ("passport_zh", r"(?<![A-Z])[EG]99999\d{3}(?![0-9A-Z])".to_string()),
+        (
+            "passport_zh",
+            r"(?<![A-Z])[EG]99999\d{3}(?![0-9A-Z])".to_string(),
+        ),
         (
             "hk_id_zh",
             format!(r"(?<![A-Z]){hkid_letter}\d{{6}}\((?:\d|X)\)"),
@@ -243,7 +246,12 @@ pub(crate) struct CharOffsetCursor<'a> {
 
 impl<'a> CharOffsetCursor<'a> {
     pub(crate) fn new(text: &'a str) -> Self {
-        CharOffsetCursor { text, ascii: text.is_ascii(), byte: 0, chars: 0 }
+        CharOffsetCursor {
+            text,
+            ascii: text.is_ascii(),
+            byte: 0,
+            chars: 0,
+        }
     }
 
     /// The char offset of `byte_pos`, which must be a char boundary of the
@@ -266,7 +274,10 @@ impl<'a> CharOffsetCursor<'a> {
 /// Offsets are char indices; the text may hold multi-byte chars, so byte-slicing
 /// would be wrong.
 pub(crate) fn char_slice(text: &str, start: usize, end: usize) -> String {
-    text.chars().skip(start).take(end.saturating_sub(start)).collect()
+    text.chars()
+        .skip(start)
+        .take(end.saturating_sub(start))
+        .collect()
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -373,7 +384,10 @@ mod tests {
         let text = "张三 says hi to 李四 at 北京市朝阳区, then emails a@b.io — 完毕";
         let mut cursor = CharOffsetCursor::new(text);
         for (byte_pos, _) in text.char_indices() {
-            assert_eq!(cursor.char_offset(byte_pos), naive_char_offset(text, byte_pos));
+            assert_eq!(
+                cursor.char_offset(byte_pos),
+                naive_char_offset(text, byte_pos)
+            );
         }
         assert_eq!(cursor.char_offset(text.len()), text.chars().count());
     }
@@ -390,7 +404,14 @@ mod tests {
             assert_eq!(cursor.char_offset(b), naive_char_offset(text, b));
         }
         // …and interleaved, jumping in both directions.
-        for &b in [boundaries[5], boundaries[1], boundaries[7], boundaries[0], boundaries[3]].iter()
+        for &b in [
+            boundaries[5],
+            boundaries[1],
+            boundaries[7],
+            boundaries[0],
+            boundaries[3],
+        ]
+        .iter()
         {
             assert_eq!(cursor.char_offset(b), naive_char_offset(text, b));
         }
@@ -445,7 +466,10 @@ mod tests {
     fn person_zh_char_offsets() {
         // "联系张三吧" — 张三 starts at char 2, ends at char 4.
         let hits = scan_for_pollution("联系张三吧", None);
-        let hit = hits.iter().find(|(_, _, t)| t == "person_zh").expect("person_zh");
+        let hit = hits
+            .iter()
+            .find(|(_, _, t)| t == "person_zh")
+            .expect("person_zh");
         assert_eq!(hit.0, 2, "start char offset");
         assert_eq!(hit.1, 4, "end char offset");
     }

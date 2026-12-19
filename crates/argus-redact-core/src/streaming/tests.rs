@@ -14,11 +14,11 @@ use std::collections::{HashMap, HashSet};
 
 use super::*;
 use crate::mt19937::MtRandomSource;
-use crate::redact_l1::{detect_l1, redact_l1, RedactL1Args};
+use crate::redact_l1::{RedactL1Args, detect_l1, redact_l1};
 use crate::restore::restore_full;
 use crate::seed::Salt;
 use crate::typeinfo::build_type_info;
-use crate::{kinship_exact, PseudoFactory, TypeInfo, SELF_REF_PRONOUNS};
+use crate::{PseudoFactory, SELF_REF_PRONOUNS, TypeInfo, kinship_exact};
 
 const SALT: i64 = 42;
 
@@ -66,7 +66,10 @@ fn make_detect(lang: Vec<String>) -> impl Fn(&str) -> DetectSpans {
         entities.extend(r.regions.clone());
         entities.extend(r.job_titles.clone());
         entities.extend(r.framework.clone());
-        DetectSpans { entities, hints: r.hints }
+        DetectSpans {
+            entities,
+            hints: r.hints,
+        }
     }
 }
 
@@ -244,7 +247,6 @@ fn last_boundary_empty_string() {
     assert_eq!(last_boundary_index(""), -1);
 }
 
-
 // ── snap_cut / context_cut unit rules ──────────────────────────────────────────
 
 #[test]
@@ -290,7 +292,14 @@ fn context_cut_bounded_drain_at_max_buffer() {
     // Boundary-less buffer AT max_buffer with no straddling span → bounded drain to
     // len - CARRY_WINDOW (so the buffer can never grow without bound).
     let chars: Vec<char> = "x".repeat(DEFAULT_MAX_BUFFER).chars().collect();
-    let cut = context_cut(&[], &chars, 0, DEFAULT_MAX_BUFFER, EVIDENCE_CONTEXT_WINDOW, false);
+    let cut = context_cut(
+        &[],
+        &chars,
+        0,
+        DEFAULT_MAX_BUFFER,
+        EVIDENCE_CONTEXT_WINDOW,
+        false,
+    );
     assert_eq!(cut.cut, DEFAULT_MAX_BUFFER - CARRY_WINDOW);
 }
 
@@ -307,20 +316,78 @@ fn emit_possible_is_a_superset_of_context_cut_emit() {
     let w = EVIDENCE_CONTEXT_WINDOW;
     let filler200 = "y".repeat(200);
     let pem_short = "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n".to_string();
-    let pem_long = format!("-----BEGIN OPENSSH PRIVATE KEY-----\n{}", "b3BlbnNz\n".repeat(40));
+    let pem_long = format!(
+        "-----BEGIN OPENSSH PRIVATE KEY-----\n{}",
+        "b3BlbnNz\n".repeat(40)
+    );
     // (label, buffer, ctx_len, max_buffer)
     let cases: Vec<(&str, String, usize, usize)> = vec![
-        ("no boundary, below max → hold", "q".repeat(60), 0, DEFAULT_MAX_BUFFER),
-        ("boundary inside [ctx_len, len-w] → emit", format!("first part. {filler200}"), 0, DEFAULT_MAX_BUFFER),
-        ("boundary only in the last w → hold", format!("{} end. ", "z".repeat(200)), 0, DEFAULT_MAX_BUFFER),
-        ("len just below max, boundaryless → hold", "q".repeat(63), 0, 64),
-        ("len == max > carry, boundaryless → drain emit", "q".repeat(300), 0, 300),
-        ("len == max < carry, boundaryless → drain holds (gate conservative-true)", "q".repeat(64), 0, 64),
-        ("len > max, boundaryless → drain emit", "q".repeat(400), 0, 300),
-        ("PEM in-flight, short (< w) → hold", pem_short, 0, DEFAULT_MAX_BUFFER),
-        ("PEM in-flight, long (> w, has \\n boundaries) → snap-to-BEGIN holds (gate conservative-true)", pem_long, 0, DEFAULT_MAX_BUFFER),
-        ("boundary at/under ctx_len → hold", format!("abcdefgh. {filler200}"), 50, DEFAULT_MAX_BUFFER),
-        ("boundary past ctx_len > 0 → emit", format!("{}. {}", "y".repeat(60), "z".repeat(200)), 30, DEFAULT_MAX_BUFFER),
+        (
+            "no boundary, below max → hold",
+            "q".repeat(60),
+            0,
+            DEFAULT_MAX_BUFFER,
+        ),
+        (
+            "boundary inside [ctx_len, len-w] → emit",
+            format!("first part. {filler200}"),
+            0,
+            DEFAULT_MAX_BUFFER,
+        ),
+        (
+            "boundary only in the last w → hold",
+            format!("{} end. ", "z".repeat(200)),
+            0,
+            DEFAULT_MAX_BUFFER,
+        ),
+        (
+            "len just below max, boundaryless → hold",
+            "q".repeat(63),
+            0,
+            64,
+        ),
+        (
+            "len == max > carry, boundaryless → drain emit",
+            "q".repeat(300),
+            0,
+            300,
+        ),
+        (
+            "len == max < carry, boundaryless → drain holds (gate conservative-true)",
+            "q".repeat(64),
+            0,
+            64,
+        ),
+        (
+            "len > max, boundaryless → drain emit",
+            "q".repeat(400),
+            0,
+            300,
+        ),
+        (
+            "PEM in-flight, short (< w) → hold",
+            pem_short,
+            0,
+            DEFAULT_MAX_BUFFER,
+        ),
+        (
+            "PEM in-flight, long (> w, has \\n boundaries) → snap-to-BEGIN holds (gate conservative-true)",
+            pem_long,
+            0,
+            DEFAULT_MAX_BUFFER,
+        ),
+        (
+            "boundary at/under ctx_len → hold",
+            format!("abcdefgh. {filler200}"),
+            50,
+            DEFAULT_MAX_BUFFER,
+        ),
+        (
+            "boundary past ctx_len > 0 → emit",
+            format!("{}. {}", "y".repeat(60), "z".repeat(200)),
+            30,
+            DEFAULT_MAX_BUFFER,
+        ),
     ];
 
     let mut emit_seen = 0usize;
@@ -351,7 +418,10 @@ fn emit_possible_is_a_superset_of_context_cut_emit() {
     }
     // Guard against a vacuous pass: the spread must actually exercise real emits
     // (boundary cut + bounded drain + ctx_len>0), not only hold cases.
-    assert!(emit_seen >= 3, "spread must exercise real emits; saw only {emit_seen}");
+    assert!(
+        emit_seen >= 3,
+        "spread must exercise real emits; saw only {emit_seen}"
+    );
 }
 
 #[test]
@@ -364,7 +434,10 @@ fn feed_holds_without_emit_unchanged() {
     let mut r = StreamingRedactor::new(make_detect(lang_v.clone()), make_redact(lang_v));
     let filler = "no boundary here just filler text";
     let res = r.feed(filler).expect("feed");
-    assert_eq!(res.segment.downstream_text, "", "boundary-less sub-max feed must hold");
+    assert_eq!(
+        res.segment.downstream_text, "",
+        "boundary-less sub-max feed must hold"
+    );
     assert!(res.segment.key.is_empty(), "a held feed mints no key");
     assert_eq!(r.buffer(), filler, "held buffer is exactly the input");
     assert_eq!(r.ctx_len, 0, "ctx_len unchanged on a hold");
@@ -451,7 +524,10 @@ fn ipv4_split_at_internal_dot_after_force_flush_no_leak() {
     assert_eq!(c1.chars().count(), DEFAULT_MAX_BUFFER);
     let c2 = format!("{tail}.");
     let (out, _) = stream(&[&c1, &c2], &["en"]);
-    assert!(!out.contains(pii), "raw IPv4 leaked across the internal-dot cut");
+    assert!(
+        !out.contains(pii),
+        "raw IPv4 leaked across the internal-dot cut"
+    );
 }
 
 #[test]
@@ -470,7 +546,10 @@ fn email_split_after_dot_after_force_flush_no_leak() {
     assert_eq!(c1.chars().count(), DEFAULT_MAX_BUFFER);
     let c2 = format!("{tail}.");
     let (out, _) = stream(&[&c1, &c2], &["en"]);
-    assert!(!out.contains(pii), "raw email leaked across the internal-dot cut");
+    assert!(
+        !out.contains(pii),
+        "raw email leaked across the internal-dot cut"
+    );
 }
 
 #[test]
@@ -478,7 +557,10 @@ fn email_split_at_dot_no_force_flush_no_leak() {
     // No force-flush at all — small chunks split exactly at the email's dot. The
     // trailing dot of chunk1 is at the BUFFER END → ambiguous, must NOT count.
     let (out, _) = stream(&["contact me at a@bcd.", "com please."], &["en"]);
-    assert!(!out.contains("a@bcd.com"), "raw email leaked across the dot split");
+    assert!(
+        !out.contains("a@bcd.com"),
+        "raw email leaked across the dot split"
+    );
 }
 
 #[test]
@@ -487,7 +569,10 @@ fn dotted_username_email_split_after_dot_no_partial_leak() {
     // in the username is intra-entity; "jane." must not be emitted raw as a head.
     let (out, _) = stream(&["please email jane.", "doe@company.com today."], &["en"]);
     assert!(!out.contains("jane.doe@company.com"), "full email leaked");
-    assert!(!out.contains("jane."), "dotted-username head leaked across the dot");
+    assert!(
+        !out.contains("jane."),
+        "dotted-username head leaked across the dot"
+    );
 }
 
 #[test]
@@ -534,9 +619,11 @@ fn entity_before_carry_window_emitted_exactly_once() {
         .map(|(k, _)| k.clone())
         .expect("realistic phone fake present");
     let count = out.matches(&fake).count();
-    assert_eq!(count, 1, "the fake must appear exactly once (no double-emit)");
+    assert_eq!(
+        count, 1,
+        "the fake must appear exactly once (no double-emit)"
+    );
 }
-
 
 #[test]
 fn region_evidence_before_cut_not_orphaned() {
@@ -545,7 +632,10 @@ fn region_evidence_before_cut_not_orphaned() {
     // is detected as a unit and the region redacted with that detection — no
     // re-detect of a bare slice, so the region can't be emitted below threshold.
     let (out, _) = stream(&["我的电话13800138000。西湖区"], &["zh"]);
-    assert!(!out.contains("西湖区"), "bare region leaked across the evidence cut: {out:?}");
+    assert!(
+        !out.contains("西湖区"),
+        "bare region leaked across the evidence cut: {out:?}"
+    );
     assert!(!out.contains("13800138000"), "phone leaked: {out:?}");
 }
 
@@ -554,7 +644,10 @@ fn region_evidence_after_cut_not_orphaned() {
     // Mirror direction: region in the prefix, its proximate phone in the residual —
     // both within ±W, so detect-on-full fires the region and the window redacts it.
     let (out, _) = stream(&["西湖区。我的电话13800138000"], &["zh"]);
-    assert!(!out.contains("西湖区"), "bare region leaked across the evidence cut: {out:?}");
+    assert!(
+        !out.contains("西湖区"),
+        "bare region leaked across the evidence cut: {out:?}"
+    );
 }
 
 #[test]
@@ -563,7 +656,10 @@ fn hobby_cue_across_cut_not_orphaned() {
     // its window. A cue is NOT a detected entity, but the context window keeps cue +
     // term in one detect-on-full, so the hobby is detected and redacted as a unit.
     let (out, _) = stream(&["我喜欢。攀岩"], &["zh"]);
-    assert!(!out.contains("攀岩"), "bare hobby leaked across the cue cut: {out:?}");
+    assert!(
+        !out.contains("攀岩"),
+        "bare hobby leaked across the cue cut: {out:?}"
+    );
 }
 
 #[test]
@@ -575,7 +671,10 @@ fn region_evidence_at_exact_prox_boundary_not_orphaned() {
     let filler = "啊".repeat(50);
     let input = format!("13812345678{filler}西湖区。");
     let (out, _) = stream(&[&input], &["zh"]);
-    assert!(!out.contains("西湖区"), "region at exact prox distance 50 leaked: {out:?}");
+    assert!(
+        !out.contains("西湖区"),
+        "region at exact prox distance 50 leaked: {out:?}"
+    );
     assert!(!out.contains("13812345678"), "phone leaked: {out:?}");
 }
 
@@ -587,7 +686,10 @@ fn cross_sentence_forward_region_redacted() {
     // (过敏) in segment 2. The forward hold-back keeps 花生 buffered until 过敏
     // arrives, so detect-on-full fires it. Must redact ≡ batch (no bare term).
     let (out, _) = stream(&["我对花生", "过敏很严重。"], &["zh"]);
-    assert!(!out.contains("花生"), "forward cross-sentence leak: {out:?}");
+    assert!(
+        !out.contains("花生"),
+        "forward cross-sentence leak: {out:?}"
+    );
 }
 
 #[test]
@@ -595,7 +697,10 @@ fn cross_sentence_backward_hobby_redacted() {
     // Backward: cue (喜欢) emitted-region in segment 1, candidate (攀岩) in segment
     // 2. The retained left-context keeps 喜欢 in scope when 攀岩 arrives.
     let (out, _) = stream(&["我很喜欢。", "攀岩这项运动。"], &["zh"]);
-    assert!(!out.contains("攀岩"), "backward cross-sentence leak: {out:?}");
+    assert!(
+        !out.contains("攀岩"),
+        "backward cross-sentence leak: {out:?}"
+    );
 }
 
 #[test]
@@ -649,8 +754,7 @@ fn documented_edge_evidence_beyond_w_not_retained() {
     );
     // The carry retains exactly the last W chars before the cut plus everything after
     // it — never more (that would be unbounded growth), never the >W-distant marker.
-    let expected_retained =
-        input.chars().count() - (boundary as usize - EVIDENCE_CONTEXT_WINDOW);
+    let expected_retained = input.chars().count() - (boundary as usize - EVIDENCE_CONTEXT_WINDOW);
     assert_eq!(
         r.buffer().chars().count(),
         expected_retained,
@@ -683,7 +787,10 @@ fn ssh_private_key_streamed_line_by_line_not_leaked() {
     let chunks: Vec<String> = text.split('\n').map(|l| format!("{l}\n")).collect();
     let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
     let (out, _) = stream(&refs, &["en"]);
-    assert!(!out.contains("-----BEGIN OPENSSH PRIVATE KEY-----"), "BEGIN line leaked: {out:?}");
+    assert!(
+        !out.contains("-----BEGIN OPENSSH PRIVATE KEY-----"),
+        "BEGIN line leaked: {out:?}"
+    );
     assert!(!out.contains("b3BlbnNzaC1"), "key body leaked: {out:?}");
 }
 
@@ -702,16 +809,31 @@ fn ssh_private_key_larger_than_buffer_not_leaked() {
     let chunks: Vec<String> = lines
         .iter()
         .enumerate()
-        .map(|(i, l)| if i + 1 < lines.len() { format!("{l}\n") } else { l.clone() })
+        .map(|(i, l)| {
+            if i + 1 < lines.len() {
+                format!("{l}\n")
+            } else {
+                l.clone()
+            }
+        })
         .collect();
     let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
     let (out, _) = stream(&refs, &["en"]);
-    assert!(!out.contains("-----BEGIN OPENSSH PRIVATE KEY-----"), "BEGIN leaked (line-by-line, no trailing boundary)");
-    assert!(!out.contains("b3BlbnNzaC1"), "body leaked (line-by-line, no trailing boundary)");
+    assert!(
+        !out.contains("-----BEGIN OPENSSH PRIVATE KEY-----"),
+        "BEGIN leaked (line-by-line, no trailing boundary)"
+    );
+    assert!(
+        !out.contains("b3BlbnNzaC1"),
+        "body leaked (line-by-line, no trailing boundary)"
+    );
 
     // Single feed of the whole key, then flush — same guarantee.
     let (out2, _) = stream(&[&key], &["en"]);
-    assert!(!out2.contains("-----BEGIN OPENSSH PRIVATE KEY-----"), "BEGIN leaked (single feed)");
+    assert!(
+        !out2.contains("-----BEGIN OPENSSH PRIVATE KEY-----"),
+        "BEGIN leaked (single feed)"
+    );
     assert!(!out2.contains("b3BlbnNzaC1"), "body leaked (single feed)");
 }
 
@@ -726,7 +848,10 @@ fn dense_boundaryless_forceflush_does_not_split_region() {
     let chunk = format!("我住在{region}，电话13800138000，");
     let big: String = chunk.repeat(500); // dense, no sentence boundary
     let (out, _) = stream(&[&big], &["zh"]);
-    assert!(!out.contains(region), "region split/leaked across the bounded drain: present in output");
+    assert!(
+        !out.contains(region),
+        "region split/leaked across the bounded drain: present in output"
+    );
 }
 
 #[test]
@@ -759,7 +884,10 @@ fn open_ended_entity_does_not_grow_buffer_unbounded() {
         );
     }
     out.push_str(&r.flush().unwrap().segment.downstream_text);
-    assert!(emitted_any, "no downstream text ever emitted — buffer never drained");
+    assert!(
+        emitted_any,
+        "no downstream text ever emitted — buffer never drained"
+    );
     assert!(
         !out.contains("a@b"),
         "open-ended email head leaked raw across the forced bounded drain (C1)"
@@ -796,7 +924,10 @@ fn forceflush_megabuffer_typed_entity_head_not_leaked() {
     // Restore round-trips: the redacted head expands back and the documented-edge
     // raw tail is untouched, so the original is reconstructed exactly.
     let (restored, _) = restore_full(&out, &agg, None, None).unwrap();
-    assert_eq!(restored, token, "restore must reconstruct the original token");
+    assert_eq!(
+        restored, token,
+        "restore must reconstruct the original token"
+    );
 }
 
 #[test]
@@ -821,7 +952,10 @@ fn shift_spans_clamps_left_straddler_to_in_range_tail() {
     let se = &out.entities[0];
     assert_eq!(se.start, 0, "clamped to the range start");
     assert_eq!(se.end, 5, "end rebased (10 - lo 5)");
-    assert_eq!(se.text, "defgh", "text truncated to the in-range tail (dropped lo-start=3 head chars)");
+    assert_eq!(
+        se.text, "defgh",
+        "text truncated to the in-range tail (dropped lo-start=3 head chars)"
+    );
 }
 
 #[test]
@@ -847,7 +981,6 @@ fn fuzz_megabuffer_typed_entity_no_leak_en() {
         );
     }
 }
-
 
 // ── normal stream (no force-flush) parity ──────────────────────────────────────
 
@@ -906,7 +1039,11 @@ fn aggregate_key_same_fake_across_chunks() {
         .filter(|(k, v)| v.as_str() == "13912345678" && k.starts_with("199"))
         .map(|(k, _)| k)
         .collect();
-    assert_eq!(fakes.len(), 1, "the repeated phone must map to exactly one fake: {fakes:?}");
+    assert_eq!(
+        fakes.len(),
+        1,
+        "the repeated phone must map to exactly one fake: {fakes:?}"
+    );
 }
 
 #[test]
@@ -966,7 +1103,10 @@ fn feed_rejects_oversize_chunk_failing_closed() {
             Ok(r) => {
                 let mut entities = r.layer1.clone();
                 entities.extend(r.person.clone());
-                DetectSpans { entities, hints: r.hints }
+                DetectSpans {
+                    entities,
+                    hints: r.hints,
+                }
             }
             // Mirror the wasm production closure: a detect failure yields no spans.
             Err(_) => DetectSpans::default(),
@@ -993,11 +1133,19 @@ fn feed_rejects_oversize_chunk_failing_closed() {
     );
     // Rejecting BEFORE the push keeps the buffer uncorrupted: a rejected feed must
     // not leave the oversize content for a later flush to drain.
-    assert!(r.buffer().is_empty(), "a rejected feed must not buffer the oversize chunk");
-    assert!(r.aggregate_key().is_empty(), "nothing was emitted, so no key accrues");
+    assert!(
+        r.buffer().is_empty(),
+        "a rejected feed must not buffer the oversize chunk"
+    );
+    assert!(
+        r.aggregate_key().is_empty(),
+        "nothing was emitted, so no key accrues"
+    );
     // The flush path is unreachable with an oversize buffer (feed rejected first),
     // so the following flush drains an empty buffer cleanly.
-    let flushed = r.flush().expect("flush after a rejected feed drains an empty buffer");
+    let flushed = r
+        .flush()
+        .expect("flush after a rejected feed drains an empty buffer");
     assert_eq!(flushed.segment.downstream_text, "");
 }
 
@@ -1136,7 +1284,10 @@ fn restorer_value_split_across_chunks() {
     assert_eq!(restorer_split(&chunk1), ("".to_string(), chunk1.clone()));
     let mut restorer = StreamingRestorer::new(key, RestoreStrategy::Sentence);
     let out1 = restorer.feed(&chunk1).unwrap();
-    assert_eq!(out1, "", "chunk1 alone should buffer (no sentence boundary)");
+    assert_eq!(
+        out1, "",
+        "chunk1 alone should buffer (no sentence boundary)"
+    );
     let mut out = out1;
     out.push_str(&restorer.feed(&chunk2).unwrap());
     out.push_str(&restorer.flush().unwrap());
@@ -1188,7 +1339,10 @@ fn restorer_dotted_fake_email_round_trips_char_by_char() {
     // through the restorer must fully restore, not flush a half-token at the
     // internal dot.
     let mut key = HashMap::new();
-    key.insert("user16068@example.net".to_string(), "user@test.org".to_string());
+    key.insert(
+        "user16068@example.net".to_string(),
+        "user@test.org".to_string(),
+    );
     let ds = "mail user16068@example.net ok.";
     let mut restorer = StreamingRestorer::new(key, RestoreStrategy::Sentence);
     let mut out = String::new();
@@ -1282,9 +1436,8 @@ fn streaming_restorer_reuses_session_across_many_chunks() {
     key.insert("P-3".to_string(), "user16068@example.net".to_string());
     key.insert("P-4".to_string(), "192.0.2.50".to_string());
 
-    let full =
-        "第一句P-1联系张三P-2。邮箱P-3发送。地址P-4访问。多句重复P-1和P-2再来一次P-3和P-4。"
-            .to_string();
+    let full = "第一句P-1联系张三P-2。邮箱P-3发送。地址P-4访问。多句重复P-1和P-2再来一次P-3和P-4。"
+        .to_string();
 
     let mut restorer = StreamingRestorer::new(key.clone(), RestoreStrategy::Sentence);
     let chars: Vec<char> = full.chars().collect();
@@ -1316,7 +1469,11 @@ fn streaming_restorer_empty_string_key_new_does_not_panic_errors_at_feed() {
     key.insert(String::new(), "SECRET".to_string());
     let mut restorer = StreamingRestorer::new(key, RestoreStrategy::None);
     let err = restorer.feed("hello").unwrap_err();
-    assert!(err.0.contains("empty"), "unexpected error message: {}", err.0);
+    assert!(
+        err.0.contains("empty"),
+        "unexpected error message: {}",
+        err.0
+    );
 }
 
 #[test]
@@ -1328,9 +1485,16 @@ fn streaming_restorer_empty_string_key_new_does_not_panic_errors_at_flush() {
     key.insert(String::new(), "SECRET".to_string());
     let mut restorer = StreamingRestorer::new(key, RestoreStrategy::Sentence);
     let fed = restorer.feed("no boundary yet").unwrap();
-    assert_eq!(fed, "", "no sentence boundary yet — buffered, session untouched");
+    assert_eq!(
+        fed, "",
+        "no sentence boundary yet — buffered, session untouched"
+    );
     let err = restorer.flush().unwrap_err();
-    assert!(err.0.contains("empty"), "unexpected error message: {}", err.0);
+    assert!(
+        err.0.contains("empty"),
+        "unexpected error message: {}",
+        err.0
+    );
 }
 
 /// Header `{"alg":"HS256"}` and payload `{"sub":"123"}` — the golden pair already
@@ -1508,13 +1672,20 @@ fn effective_max_buffer_adds_pem_and_jwt_extras() {
     let jwt_ceiling = effective_max_buffer(&jwt, base);
     let both_ceiling = effective_max_buffer(&both, base);
     assert!(pem_ceiling > base, "a PEM opener must raise the ceiling");
-    assert!(jwt_ceiling > base, "an unclosed JWT opener must raise the ceiling");
+    assert!(
+        jwt_ceiling > base,
+        "an unclosed JWT opener must raise the ceiling"
+    );
     assert_eq!(
         both_ceiling,
         pem_ceiling + jwt_ceiling - base,
         "extras add: effective(both) == effective(pem) + effective(jwt) - base"
     );
-    assert_eq!(pem_ceiling, base + 11_000, "PEM private-key BEGIN still adds 11000");
+    assert_eq!(
+        pem_ceiling,
+        base + 11_000,
+        "PEM private-key BEGIN still adds 11000"
+    );
     assert_eq!(both_ceiling, base + 11_000 + 8_192);
 
     let short = complete_jwt();
@@ -1559,7 +1730,10 @@ fn effective_max_buffer_adds_pem_and_jwt_extras() {
     // `!` is outside the scan charset and is not a sentence boundary before `e`.
     // An `x` immediately before `eyJ` would glue the opener and is not this case.
     let text = format!("{}!{unclosed}", "x".repeat(149));
-    assert!(unclosed_jwt_opener_start(&text).is_some(), "fixture must be an unclosed opener");
+    assert!(
+        unclosed_jwt_opener_start(&text).is_some(),
+        "fixture must be an unclosed opener"
+    );
     assert_eq!(
         effective_max_buffer(&text, feed_base),
         feed_base + 8_192,
@@ -1568,7 +1742,11 @@ fn effective_max_buffer_adds_pem_and_jwt_extras() {
     let len = text.chars().count();
     assert!(len >= feed_base && len < feed_base + 8_192);
     assert!(len > CARRY_WINDOW);
-    assert_eq!(last_boundary_index(&text), -1, "fixture must be boundary-less");
+    assert_eq!(
+        last_boundary_index(&text),
+        -1,
+        "fixture must be boundary-less"
+    );
     let header_at = text.find(JWT_HEADER).expect("header");
     let drain = len - CARRY_WINDOW;
     assert!(
@@ -1680,7 +1858,11 @@ fn closed_validated_jwt_exceeds_carry_should_measure_run_from_eyj() {
     );
 
     let pem = "-----BEGIN OPENSSH PRIVATE KEY-----\n";
-    assert_eq!(effective_max_buffer(pem, base), base + 11_000, "PEM still adds 11000");
+    assert_eq!(
+        effective_max_buffer(pem, base),
+        base + 11_000,
+        "PEM still adds 11000"
+    );
     assert_eq!(
         effective_max_buffer(&format!("{pem}abc{long}"), base),
         base + 11_000 + 8_192,
@@ -1707,7 +1889,10 @@ fn glued_closed_jwt_should_not_drain_header_in_64_character_feeds() {
     let tail = format!(",{}", "z".repeat(80));
     let text = format!("{prefix}{token}{tail}");
     assert!(
-        prefix.chars().next_back().is_some_and(|c| c.is_ascii_alphabetic()),
+        prefix
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_ascii_alphabetic()),
         "prefix[-1] must be a letter"
     );
     assert!(!prefix.contains("lorem"), "fixture must be non-lorem");
@@ -1723,7 +1908,10 @@ fn glued_closed_jwt_should_not_drain_header_in_64_character_feeds() {
     let header_at = text.find(JWT_HEADER).expect("header");
     assert!(header_at > 0);
     assert!(
-        text[..header_at].chars().next_back().is_some_and(|c| c.is_ascii_alphabetic()),
+        text[..header_at]
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_ascii_alphabetic()),
         "the byte before eyJ must be a letter"
     );
 
@@ -1735,8 +1923,15 @@ fn glued_closed_jwt_should_not_drain_header_in_64_character_feeds() {
         base + 8_192,
         "a space-prefixed twin of the long token must still raise the ceiling"
     );
-    assert_eq!(effective_max_buffer(pem, base), base + 11_000, "PEM still adds 11000");
-    assert_eq!(effective_max_buffer(&format!("{prefix}{short}"), base), base);
+    assert_eq!(
+        effective_max_buffer(pem, base),
+        base + 11_000,
+        "PEM still adds 11000"
+    );
+    assert_eq!(
+        effective_max_buffer(&format!("{prefix}{short}"), base),
+        base
+    );
     assert_eq!(effective_max_buffer(&format!(".{short}"), base), base);
 
     let spaced = format!(" {token}{tail}");
@@ -1755,15 +1950,24 @@ fn glued_closed_jwt_should_not_drain_header_in_64_character_feeds() {
         "charset-glued closed JWT must add 8192"
     );
     let chunks = chunk_chars(&text, 64);
-    assert!(chunks.len() > 1, "fixture must be fed in more than one chunk");
+    assert!(
+        chunks.len() > 1,
+        "fixture must be fed in more than one chunk"
+    );
     assert!(
         chunks.iter().rev().skip(1).all(|c| c.chars().count() == 64),
         "feeds must be 64 characters"
     );
     let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
     let (out, agg) = stream(&refs, &["en"]);
-    assert!(!out.contains(JWT_HEADER), "JWT header drained into downstream text");
-    assert!(!out.contains(&token), "raw JWT forwarded in 64-character feeds");
+    assert!(
+        !out.contains(JWT_HEADER),
+        "JWT header drained into downstream text"
+    );
+    assert!(
+        !out.contains(&token),
+        "raw JWT forwarded in 64-character feeds"
+    );
     assert!(
         !out.contains(&token[..40]),
         "JWT head fragment forwarded in 64-character feeds"
@@ -1772,7 +1976,10 @@ fn glued_closed_jwt_should_not_drain_header_in_64_character_feeds() {
         agg.values().any(|v| v == &token),
         "token not in aggregate_key values"
     );
-    assert!(!agg.contains_key(&token), "token must not be an aggregate_key key");
+    assert!(
+        !agg.contains_key(&token),
+        "token must not be an aggregate_key key"
+    );
 }
 
 #[test]
@@ -1802,9 +2009,17 @@ fn over_cap_empty_third_jwt_drain_excludes_header() {
     // `!` is outside the scan charset and is not a sentence boundary before `e`.
     // An `x` immediately before `eyJ` would glue the opener and is not this case.
     let text = format!("{}!{token}", "x".repeat(prefix_len - 1));
-    assert_eq!(text.chars().count(), len, "fixture length must be base + 8192");
+    assert_eq!(
+        text.chars().count(),
+        len,
+        "fixture length must be base + 8192"
+    );
     assert!(len >= base + 8_192);
-    assert_eq!(last_boundary_index(&text), -1, "fixture must have no sentence boundary");
+    assert_eq!(
+        last_boundary_index(&text),
+        -1,
+        "fixture must have no sentence boundary"
+    );
 
     let begin = unclosed_jwt_opener_start(&text).expect("empty-third run is unclosed at EOS");
     let drain = len - CARRY_WINDOW;
@@ -1813,7 +2028,11 @@ fn over_cap_empty_third_jwt_drain_excludes_header() {
         "precondition: the empty-third run straddles the drain (begin={begin}, drain={drain}, len={len})"
     );
     let header_at = text.find(JWT_HEADER).expect("header");
-    assert_eq!(begin, char_offset_of(&text, header_at), "opener must be the header, not the payload eyJ");
+    assert_eq!(
+        begin,
+        char_offset_of(&text, header_at),
+        "opener must be the header, not the payload eyJ"
+    );
 
     let lang_v = s(&["en"]);
     let mut r = StreamingRedactor::with_max_buffer(
@@ -1853,21 +2072,21 @@ fn over_cap_empty_third_jwt_drain_excludes_header() {
     // 11000, so this check is a separate buffer, not the over-cap feed.
     let pem = "-----BEGIN OPENSSH PRIVATE KEY-----\n";
     let both = format!("{pem}{token}");
-    let mut snap_r = StreamingRedactor::with_max_buffer(
-        make_detect(lang_v.clone()),
-        make_redact(lang_v),
-        base,
-    );
+    let mut snap_r =
+        StreamingRedactor::with_max_buffer(make_detect(lang_v.clone()), make_redact(lang_v), base);
     snap_r.buffer = both.clone();
     let both_len = both.chars().count();
     let spans = snap_r.snap_spans(&[], both_len);
     let pem_begin = unclosed_pem_opener_start(&both).expect("pem opener");
     let jwt_begin = unclosed_jwt_opener_start(&both).expect("jwt opener");
-    assert_ne!(pem_begin, jwt_begin, "the two openers must be distinct spans");
+    assert_ne!(
+        pem_begin, jwt_begin,
+        "the two openers must be distinct spans"
+    );
     assert!(
-        spans.iter().any(|(s, e, t)| {
-            *s == pem_begin && *e == both_len + 1 && t == "ssh_private_key"
-        }),
+        spans
+            .iter()
+            .any(|(s, e, t)| { *s == pem_begin && *e == both_len + 1 && t == "ssh_private_key" }),
         "snap_spans must still append the PEM pending span: {spans:?}"
     );
     assert!(
@@ -1885,10 +2104,7 @@ fn longer_run_should_not_emit_jwt_when_charset_continues_past_the_token() {
     // short-token ceilings are controls. An end-of-buffer run holds.
     let base = DEFAULT_MAX_BUFFER;
     let sig_tail = "QzSigTail";
-    let token = format!(
-        "{JWT_HEADER}.{JWT_PAYLOAD}.{}{sig_tail}",
-        "a".repeat(4_100)
-    );
+    let token = format!("{JWT_HEADER}.{JWT_PAYLOAD}.{}{sig_tail}", "a".repeat(4_100));
     let prefix = "n";
     let extra = ".xy";
     let terminator = ",";
@@ -1897,17 +2113,32 @@ fn longer_run_should_not_emit_jwt_when_charset_continues_past_the_token() {
 
     assert!(!text.contains("lorem"), "fixture must be non-lorem");
     assert!(
-        prefix.chars().next_back().is_some_and(|c| c.is_ascii_alphabetic()),
+        prefix
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_ascii_alphabetic()),
         "the character before eyJ must be a letter"
     );
     assert!(token.chars().count() > base && token.chars().count() < base + 8_192);
-    assert!(text.chars().count() < base + 8_192, "fed text must stay under the raised span");
+    assert!(
+        text.chars().count() < base + 8_192,
+        "fed text must stay under the raised span"
+    );
     assert!(crate::validators::validate_jwt(&token));
     assert!(extra.contains('.'));
-    assert!(extra.chars().any(|c| c != '.' && (c.is_ascii_alphanumeric() || c == '_' || c == '-')));
-    assert!(extra.chars().count() < CARRY_WINDOW, "the extra run must be shorter than the carry window");
     assert!(
-        extra.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')),
+        extra
+            .chars()
+            .any(|c| c != '.' && (c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+    );
+    assert!(
+        extra.chars().count() < CARRY_WINDOW,
+        "the extra run must be shorter than the carry window"
+    );
+    assert!(
+        extra
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')),
         "the extra must stay inside the scan charset"
     );
     assert!(
@@ -1915,19 +2146,31 @@ fn longer_run_should_not_emit_jwt_when_charset_continues_past_the_token() {
         "the terminator must sit outside the scan charset"
     );
     assert!(
-        !matches!(terminator, "\n" | "。" | "！" | "？" | "；" | "." | "!" | "?" | ";"),
+        !matches!(
+            terminator,
+            "\n" | "。" | "！" | "？" | "；" | "." | "!" | "?" | ";"
+        ),
         "the terminator must not be a sentence boundary"
     );
     assert!(
-        !tail.chars().any(|c| matches!(c, '\n' | '。' | '！' | '？' | '；' | '.' | '!' | '?' | ';')),
+        !tail
+            .chars()
+            .any(|c| matches!(c, '\n' | '。' | '！' | '？' | '；' | '.' | '!' | '?' | ';')),
         "the tail must have no sentence boundary"
     );
-    assert_eq!(last_boundary_index(&text), -1, "fixture must be boundary-less");
+    assert_eq!(
+        last_boundary_index(&text),
+        -1,
+        "fixture must be boundary-less"
+    );
 
     let header_at = text.find(JWT_HEADER).expect("header");
     assert_eq!(header_at, prefix.len());
     assert!(
-        text[..header_at].chars().next_back().is_some_and(|c| c.is_ascii_alphabetic()),
+        text[..header_at]
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_ascii_alphabetic()),
         "the character before eyJ must be a letter"
     );
     let mut run_end = header_at;
@@ -1938,11 +2181,17 @@ fn longer_run_should_not_emit_jwt_when_charset_continues_past_the_token() {
     assert_eq!(&text[header_at..run_end], format!("{token}{extra}"));
     assert_eq!(&text[run_end..run_end + terminator.len()], terminator);
     let token_end = prefix.chars().count() + token.chars().count();
-    assert!(run_end > token_end, "the charset run must continue past the token");
+    assert!(
+        run_end > token_end,
+        "the charset run must continue past the token"
+    );
 
     let detected = make_detect(s(&["en"]))(&text);
     assert!(
-        detected.entities.iter().any(|e| e.type_ == "jwt" && e.text == token),
+        detected
+            .entities
+            .iter()
+            .any(|e| e.type_ == "jwt" && e.text == token),
         "fixture: detection on the full buffer must find the exact token"
     );
     assert_eq!(
@@ -1954,7 +2203,10 @@ fn longer_run_should_not_emit_jwt_when_charset_continues_past_the_token() {
     let chunks = chunk_chars(&text, 64);
     let term_at = text.find(terminator).expect("terminator");
     let term_chunk = text[..term_at].chars().count() / 64;
-    assert!(term_chunk + 1 < chunks.len(), "fixture: terminator is in the last chunk");
+    assert!(
+        term_chunk + 1 < chunks.len(),
+        "fixture: terminator is in the last chunk"
+    );
     assert_eq!(
         chunks[term_chunk].chars().count(),
         64,
@@ -1969,7 +2221,10 @@ fn longer_run_should_not_emit_jwt_when_charset_continues_past_the_token() {
         chunks.last().is_some_and(|c| !c.contains(terminator)),
         "fixture: terminator is in the last chunk"
     );
-    let closing_len: usize = chunks[..=term_chunk].iter().map(|c| c.chars().count()).sum();
+    let closing_len: usize = chunks[..=term_chunk]
+        .iter()
+        .map(|c| c.chars().count())
+        .sum();
     assert!(
         closing_len.saturating_sub(CARRY_WINDOW) <= token_end,
         "fixture: closing chunk pushes len-256 past the token end"
@@ -1986,11 +2241,17 @@ fn longer_run_should_not_emit_jwt_when_charset_continues_past_the_token() {
     // Short token: forward run longer than the carry window, terminator
     // before end of buffer. The ceiling stays at base.
     let short = complete_jwt();
-    assert!(short.chars().count() <= CARRY_WINDOW, "fixture must be a short completed JWT");
+    assert!(
+        short.chars().count() <= CARRY_WINDOW,
+        "fixture must be a short completed JWT"
+    );
     let short_run = format!("{short}.{}", "b".repeat(CARRY_WINDOW));
     assert!(short_run.chars().count() > CARRY_WINDOW);
     let short_text = format!("n{short_run}!zz");
-    assert!(short_text.ends_with("zz"), "terminator must sit before end of buffer");
+    assert!(
+        short_text.ends_with("zz"),
+        "terminator must sit before end of buffer"
+    );
     assert_eq!(unclosed_jwt_opener_start(&short_text), None);
     assert_eq!(effective_max_buffer(&short_text, base), base);
 
@@ -1998,7 +2259,10 @@ fn longer_run_should_not_emit_jwt_when_charset_continues_past_the_token() {
     let eob = format!("{prefix}{token}{extra}");
     assert!(eob.chars().count() >= base && eob.chars().count() < base + 8_192);
     assert_eq!(last_boundary_index(&eob), -1);
-    assert!(unclosed_jwt_opener_start(&eob).is_some(), "end-of-buffer run must be an opener");
+    assert!(
+        unclosed_jwt_opener_start(&eob).is_some(),
+        "end-of-buffer run must be an opener"
+    );
     let lang_v = s(&["en"]);
     let mut eob_r = StreamingRedactor::with_max_buffer(
         make_detect(lang_v.clone()),
@@ -2012,11 +2276,8 @@ fn longer_run_should_not_emit_jwt_when_charset_continues_past_the_token() {
     );
     assert!(!eob_res.segment.downstream_text.contains(JWT_HEADER));
 
-    let mut r = StreamingRedactor::with_max_buffer(
-        make_detect(lang_v.clone()),
-        make_redact(lang_v),
-        base,
-    );
+    let mut r =
+        StreamingRedactor::with_max_buffer(make_detect(lang_v.clone()), make_redact(lang_v), base);
     let mut out = String::new();
     let mut fed_len = 0usize;
     let mut closed = false;
@@ -2035,11 +2296,18 @@ fn longer_run_should_not_emit_jwt_when_charset_continues_past_the_token() {
                 "fixture: closing chunk pushes len-256 past the token end"
             );
         } else if closed && !followed {
-            assert_eq!(chunk.chars().count(), 64, "fixture: following feed is not 64 characters");
+            assert_eq!(
+                chunk.chars().count(),
+                64,
+                "fixture: following feed is not 64 characters"
+            );
             followed = true;
         }
     }
-    assert!(closed && followed, "fixture: no 64-character feed ran after the terminator");
+    assert!(
+        closed && followed,
+        "fixture: no 64-character feed ran after the terminator"
+    );
     out.push_str(&r.flush().expect("flush").segment.downstream_text);
     let agg = r.aggregate_key();
 

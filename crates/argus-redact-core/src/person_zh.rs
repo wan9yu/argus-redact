@@ -21,7 +21,7 @@ use std::sync::LazyLock;
 
 use fancy_regex::Regex;
 
-use crate::evidence_detector::{context_windows, proximity_evidence, ProximityIndex};
+use crate::evidence_detector::{ProximityIndex, context_windows, proximity_evidence};
 use crate::person_data::{
     common_words_zh_set, compound_surnames_zh, not_names_zh_set, surnames_zh,
 };
@@ -100,8 +100,7 @@ static HONORIFIC_SUFFIX: LazyLock<Regex> = LazyLock::new(|| {
         r"^(?:先生|女士|老师|教授|医生|同学|师傅|经理|总监|主任|",
         r"院长|局长|部长|校长|董事长|同志|阿姨|叔叔|哥|姐|弟|妹)"
     );
-    Regex::new(pat)
-        .unwrap_or_else(|e| panic!("person_zh: _HONORIFIC_SUFFIX compile failed: {e}"))
+    Regex::new(pat).unwrap_or_else(|e| panic!("person_zh: _HONORIFIC_SUFFIX compile failed: {e}"))
 });
 
 /// A candidate person name. `start`/`end` are **character** offsets into the
@@ -379,17 +378,29 @@ pub(crate) fn generate_candidates(text: &str, chars: &[char]) -> Vec<NameCandida
 
         // Full word (len 2/3/4 for single, any for compound), longest variant.
         if !neg.contains(&word) && !prefix_blocked {
-            variants.push(NameCandidate { text: word, start, end });
+            variants.push(NameCandidate {
+                text: word,
+                start,
+                end,
+            });
         }
         // For a 4-char single-surname match, also offer the 3-char prefix
         // (gated on the 3-char prefix itself not being a known non-name).
         if word_len == 4 && !is_compound && !prefix_blocked && !neg.contains(&prefix3) {
-            variants.push(NameCandidate { text: prefix3, start, end: start + 3 });
+            variants.push(NameCandidate {
+                text: prefix3,
+                start,
+                end: start + 3,
+            });
         }
         // For 3-/4-char single-surname matches, also offer the 2-char variant.
         // (`prefix2 not in neg` is the un-blocked precondition above.)
         if single_multi && !neg.contains(&prefix2) {
-            variants.push(NameCandidate { text: prefix2, start, end: start + 2 });
+            variants.push(NameCandidate {
+                text: prefix2,
+                start,
+                end: start + 2,
+            });
         }
 
         if !variants.is_empty() {
@@ -432,7 +443,13 @@ pub(crate) fn generate_candidates(text: &str, chars: &[char]) -> Vec<NameCandida
         {
             continue;
         }
-        emit(m.as_str(), m_start, false, &mut candidates, &mut seen_starts);
+        emit(
+            m.as_str(),
+            m_start,
+            false,
+            &mut candidates,
+            &mut seen_starts,
+        );
     }
 
     // candidates.sort(key=lambda c: c.start)
@@ -476,8 +493,7 @@ static CONTEXT_PREFIX: LazyLock<Regex> = LazyLock::new(|| {
         r"通知|转告|联系|致电|询问",
         r")[：:\s\x1c-\x1f]?$"
     );
-    Regex::new(pat)
-        .unwrap_or_else(|e| panic!("person_zh: _CONTEXT_PREFIX compile failed: {e}"))
+    Regex::new(pat).unwrap_or_else(|e| panic!("person_zh: _CONTEXT_PREFIX compile failed: {e}"))
 });
 
 /// `_PII_SUFFIX` — possessive + PII-type keyword right after the name. Python
@@ -583,7 +599,10 @@ pub(crate) fn score_candidate(
         candidate.start,
         candidate.end,
         prox_index,
-        &[(PROXIMITY_NEAR, W_PROXIMITY_NEAR), (PROXIMITY_MID, W_PROXIMITY_MID)],
+        &[
+            (PROXIMITY_NEAR, W_PROXIMITY_NEAR),
+            (PROXIMITY_MID, W_PROXIMITY_MID),
+        ],
     );
 
     // No evidence signal → don't match at L1b (leave to L2 NER).
@@ -757,10 +776,7 @@ fn resolve_variants(
             if swallowed {
                 // short = [(c, s) for c, s in passing if len(c.text) == 2]
                 // if short: best, best_score = short[0]
-                if let Some((c, s)) = passing
-                    .iter()
-                    .find(|(c, _)| c.text.chars().count() == 2)
-                {
+                if let Some((c, s)) = passing.iter().find(|(c, _)| c.text.chars().count() == 2) {
                     best = c.clone();
                     best_score = *s;
                 }
@@ -793,9 +809,7 @@ fn resolve_variants(
                 };
                 let has_context_prefix = CONTEXT_PREFIX.is_match(&before).unwrap_or(false);
                 if !has_context_prefix {
-                    if let Some((c, s)) = passing
-                        .iter()
-                        .find(|(c, _)| c.text.chars().count() == 2)
+                    if let Some((c, s)) = passing.iter().find(|(c, _)| c.text.chars().count() == 2)
                     {
                         best = c.clone();
                         best_score = *s;
@@ -941,7 +955,11 @@ fn split_adjacent_names(
                 continue;
             }
         }
-        let first = NameCandidate { text: first_text, start: s, end: boundary };
+        let first = NameCandidate {
+            text: first_text,
+            start: s,
+            end: boundary,
+        };
         let second = NameCandidate {
             text: second.text,
             start: boundary,
@@ -1385,7 +1403,11 @@ mod tests {
     // filler text and a PatternMatch at a computed start/end — see comments).
 
     fn cand(text: &str, start: usize, end: usize) -> NameCandidate {
-        NameCandidate { text: text.to_string(), start, end }
+        NameCandidate {
+            text: text.to_string(),
+            start,
+            end,
+        }
     }
 
     fn pii(start: usize, end: usize) -> PatternMatch {
@@ -2144,13 +2166,6 @@ mod tests {
         // produces — we only assert it returns a Vec.
         let _got = detect_person_names(&pathological, &[], &[], 0.8);
         // Also exercise the per-name known_names emit path on the same input.
-        let _got2 =
-            detect_person_names(&pathological, &[], &["李雷".to_string()], 0.8);
+        let _got2 = detect_person_names(&pathological, &[], &["李雷".to_string()], 0.8);
     }
 }
-
-
-
-
-
-

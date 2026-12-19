@@ -1,9 +1,8 @@
 use pyo3::prelude::*;
 
 use argus_redact_core::{
-    mark_for_display as core_mark,
+    mark_for_display as core_mark, resolve_marker as core_resolve,
     strip_display_markers as core_strip,
-    resolve_marker as core_resolve,
 };
 
 /// Append `marker` after each fake value (element of `key_fakes`) in `text`.

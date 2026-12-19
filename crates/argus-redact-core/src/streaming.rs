@@ -69,7 +69,7 @@ use std::sync::LazyLock;
 
 use fancy_regex::Regex;
 
-use crate::coverage::{finalize_entities, FilterScope};
+use crate::coverage::{FilterScope, finalize_entities};
 use crate::hints::Hint;
 use crate::restore::{RestoreError, RestoreSession};
 use crate::types::PatternMatch;
@@ -163,7 +163,6 @@ pub fn last_boundary_index(text: &str) -> isize {
         None => -1,
     }
 }
-
 
 /// Raw detection input for the [`StreamingRedactor`] detect closure: the
 /// `layer1 ++ person` (+ evidence-gated) entities plus the L1 `hints`, exactly as
@@ -262,7 +261,10 @@ pub fn context_cut(
 ) -> ContextCut {
     let len = chars.len();
     if force_flush {
-        return ContextCut { cut: len, redetect: false };
+        return ContextCut {
+            cut: len,
+            redetect: false,
+        };
     }
     let safe_end = len.saturating_sub(w);
     if safe_end > ctx_len {
@@ -270,7 +272,10 @@ pub fn context_cut(
             if target > ctx_len {
                 let cut = snap_cut(spans, target);
                 if cut > ctx_len {
-                    return ContextCut { cut, redetect: false };
+                    return ContextCut {
+                        cut,
+                        redetect: false,
+                    };
                 }
                 // else: the snap chained back to/under ctx_len (a span straddles
                 // the whole emittable region) — fall through to the bounded drain.
@@ -283,7 +288,10 @@ pub fn context_cut(
         let (cut, redetect) = bounded_drain_cut(spans, len, ctx_len);
         return ContextCut { cut, redetect };
     }
-    ContextCut { cut: ctx_len, redetect: false }
+    ContextCut {
+        cut: ctx_len,
+        redetect: false,
+    }
 }
 
 /// True iff [`context_cut`] could possibly emit for this buffer — the
@@ -318,8 +326,7 @@ pub fn emit_possible(
         return true;
     }
     let safe_end = len.saturating_sub(w);
-    safe_end > ctx_len
-        && last_boundary_index_chars(&chars[..safe_end]).is_some_and(|t| t > ctx_len)
+    safe_end > ctx_len && last_boundary_index_chars(&chars[..safe_end]).is_some_and(|t| t > ctx_len)
 }
 
 /// The [`context_cut`] bounded-drain cut: `(cut, redetect)`. Drains at
@@ -340,7 +347,11 @@ pub fn emit_possible(
 ///   never grow unbounded — and set `redetect` so the caller RE-DETECTS the emit
 ///   slice (its head is a complete typed token that re-detection redacts, instead
 ///   of [`shift_spans`] dropping the full-buffer straddler and leaking it raw).
-fn bounded_drain_cut(spans: &[(usize, usize, String)], len: usize, ctx_len: usize) -> (usize, bool) {
+fn bounded_drain_cut(
+    spans: &[(usize, usize, String)],
+    len: usize,
+    ctx_len: usize,
+) -> (usize, bool) {
     if len <= CARRY_WINDOW {
         // Cannot drain below the carry window without underflow; hold (it will grow
         // past the window and drain next round).
@@ -427,7 +438,10 @@ pub fn unclosed_pem_opener_start(combined: &str) -> Option<usize> {
     }
     let (begin_byte_start, begin_byte_end) = last_begin?;
     // Closed iff an END marker appears anywhere at/after the last BEGIN's end.
-    if PEM_END_RE.is_match(&combined[begin_byte_end..]).unwrap_or(false) {
+    if PEM_END_RE
+        .is_match(&combined[begin_byte_end..])
+        .unwrap_or(false)
+    {
         return None;
     }
     // Byte offset → CHAR offset (the snap works in char-space).
@@ -735,7 +749,13 @@ where
         // full-buffer detect + cut. CONSERVATIVE — `emit_possible` is a strict
         // superset of `context_cut`'s emit set (same max_buffer + W), so a buffer
         // that would emit is never skipped.
-        if !emit_possible(&chars, self.ctx_len, max_buffer, EVIDENCE_CONTEXT_WINDOW, false) {
+        if !emit_possible(
+            &chars,
+            self.ctx_len,
+            max_buffer,
+            EVIDENCE_CONTEXT_WINDOW,
+            false,
+        ) {
             return Ok(self.empty_result());
         }
         let final_entities = self.detect_final(&self.buffer);
@@ -812,7 +832,11 @@ where
     /// unterminated key or an unclosed JWT run is carried whole. `len` is the
     /// buffer length in CHARS. A complete JWT returns `None` from the opener, so
     /// `begin` is never placed inside one.
-    fn snap_spans(&self, final_entities: &[PatternMatch], len: usize) -> Vec<(usize, usize, String)> {
+    fn snap_spans(
+        &self,
+        final_entities: &[PatternMatch],
+        len: usize,
+    ) -> Vec<(usize, usize, String)> {
         let mut spans: Vec<(usize, usize, String)> = final_entities
             .iter()
             .map(|e| (e.start, e.end, e.type_.clone()))
@@ -848,11 +872,7 @@ where
         }
     }
 
-    fn redact_and_merge(
-        &mut self,
-        text: &str,
-        spans: &DetectSpans,
-    ) -> Result<EmitResult, String> {
+    fn redact_and_merge(&mut self, text: &str, spans: &DetectSpans) -> Result<EmitResult, String> {
         let segment = (self.redact)(text, spans)?;
         // setdefault: first-seen mapping wins; realistic and audit spaces are
         // disjoint by construction, so collisions are impossible (mirrors the
@@ -1013,14 +1033,16 @@ impl StreamingRestorer {
     /// emits whole (`held_tail == ""`). Both `feed` branches route through this
     /// one hold-back rule.
     fn split_off_restorable_tail(&self, text: &str) -> (String, String) {
-        let hold =
-            restorable_prefix_hold(&self.sorted_restorable, self.longest_restorable, text);
+        let hold = restorable_prefix_hold(&self.sorted_restorable, self.longest_restorable, text);
         if hold == 0 {
             return (text.to_string(), String::new());
         }
         let chars: Vec<char> = text.chars().collect();
         let keep = chars.len() - hold;
-        (chars[..keep].iter().collect(), chars[keep..].iter().collect())
+        (
+            chars[..keep].iter().collect(),
+            chars[keep..].iter().collect(),
+        )
     }
 
     /// Feed a chunk. Returns restored text based on the strategy. Mirrors
@@ -1069,7 +1091,10 @@ impl StreamingRestorer {
         // Computed (not `?`-propagated) so the buffer is cleared below
         // regardless of whether the session errors — matching the prior
         // `restore_full` call's behavior, which always cleared on this path.
-        let result = self.session().and_then(|s| s.restore_cell(&self.buffer)).map(|r| r.restored);
+        let result = self
+            .session()
+            .and_then(|s| s.restore_cell(&self.buffer))
+            .map(|r| r.restored);
         self.buffer.clear();
         result
     }

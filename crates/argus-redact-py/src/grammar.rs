@@ -1,6 +1,6 @@
 use pyo3::prelude::*;
 
-use argus_redact_core::{normalize_grammar_en as core_normalize, SELF_REF_PRONOUNS};
+use argus_redact_core::{SELF_REF_PRONOUNS, normalize_grammar_en as core_normalize};
 
 /// Fix English verb forms after first-person pronoun replacement.
 ///

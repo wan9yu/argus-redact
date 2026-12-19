@@ -65,10 +65,9 @@ impl Mt19937 {
         while k > 0 {
             // mt[i] = (mt[i] ^ ((mt[i-1] ^ (mt[i-1] >> 30)) * 1664525)) + key[j] + j
             let prev = mt.state[i - 1];
-            mt.state[i] = (mt.state[i]
-                ^ ((prev ^ (prev >> 30)).wrapping_mul(1_664_525)))
-            .wrapping_add(key[j])
-            .wrapping_add(j as u32);
+            mt.state[i] = (mt.state[i] ^ ((prev ^ (prev >> 30)).wrapping_mul(1_664_525)))
+                .wrapping_add(key[j])
+                .wrapping_add(j as u32);
             i += 1;
             j += 1;
             if i >= N {
@@ -85,9 +84,8 @@ impl Mt19937 {
         while k > 0 {
             // mt[i] = (mt[i] ^ ((mt[i-1] ^ (mt[i-1] >> 30)) * 1566083941)) - i
             let prev = mt.state[i - 1];
-            mt.state[i] = (mt.state[i]
-                ^ ((prev ^ (prev >> 30)).wrapping_mul(1_566_083_941)))
-            .wrapping_sub(i as u32);
+            mt.state[i] = (mt.state[i] ^ ((prev ^ (prev >> 30)).wrapping_mul(1_566_083_941)))
+                .wrapping_sub(i as u32);
             i += 1;
             if i >= N {
                 mt.state[0] = mt.state[N - 1];
@@ -128,12 +126,12 @@ impl Mt19937 {
             }
             for kk in (N - M)..(N - 1) {
                 let y = (self.state[kk] & UPPER_MASK) | (self.state[kk + 1] & LOWER_MASK);
-                self.state[kk] = self.state[kk + M - N]
-                    ^ (y >> 1)
-                    ^ if y & 1 != 0 { MATRIX_A } else { 0 };
+                self.state[kk] =
+                    self.state[kk + M - N] ^ (y >> 1) ^ if y & 1 != 0 { MATRIX_A } else { 0 };
             }
             let y = (self.state[N - 1] & UPPER_MASK) | (self.state[0] & LOWER_MASK);
-            self.state[N - 1] = self.state[M - 1] ^ (y >> 1) ^ if y & 1 != 0 { MATRIX_A } else { 0 };
+            self.state[N - 1] =
+                self.state[M - 1] ^ (y >> 1) ^ if y & 1 != 0 { MATRIX_A } else { 0 };
 
             self.index = 0;
         }
@@ -214,7 +212,9 @@ impl MtRandomSource {
     /// `from_key` normalizes to `[0]` exactly as CPython's `random_seed` does.
     pub fn for_seed(seed: u64) -> Self {
         let key = u64_to_key(seed);
-        Self { mt: Mt19937::from_key(&key) }
+        Self {
+            mt: Mt19937::from_key(&key),
+        }
     }
 }
 
@@ -400,7 +400,10 @@ mod tests {
             }
             let mut src = MtRandomSource::for_seed(seed as u64);
             let got: Vec<u32> = (0..expected.len()).map(|_| src.randint(lo, hi)).collect();
-            assert_eq!(got, expected, "MtRandomSource mismatch: seed={seed} lo={lo} hi={hi}");
+            assert_eq!(
+                got, expected,
+                "MtRandomSource mismatch: seed={seed} lo={lo} hi={hi}"
+            );
         }
     }
 

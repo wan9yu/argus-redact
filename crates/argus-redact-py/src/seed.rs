@@ -16,8 +16,8 @@ pub fn resolve_salt<'py>(
     salt: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<Bound<'py, PyBytes>> {
     let parsed = crate::replace::parse_salt(salt)?;
-    let bytes = argus_redact_core::seed::resolve_salt(parsed.as_ref())
-        .map_err(PyValueError::new_err)?;
+    let bytes =
+        argus_redact_core::seed::resolve_salt(parsed.as_ref()).map_err(PyValueError::new_err)?;
     Ok(PyBytes::new(py, &bytes))
 }
 

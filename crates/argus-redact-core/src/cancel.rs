@@ -13,8 +13,8 @@
 //! atomic), hands `Some(&flag)` to the core, and trips it from another thread via
 //! [`CancelFlag::cancel`].
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::patterns::PatternError;
 

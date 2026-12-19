@@ -79,7 +79,11 @@ fn provenance_failed_when_nonce_absent_blocks_and_returns_input_unchanged() {
         .expect("a blocked outcome is not an error");
 
     assert_eq!(get_str(&out, "outcome"), "blocked");
-    assert_eq!(get_str(&out, "restored"), text, "raw input must come back unchanged");
+    assert_eq!(
+        get_str(&out, "restored"),
+        text,
+        "raw input must come back unchanged"
+    );
 
     let events: js_sys::Array = get(&out, "events").dyn_into().unwrap();
     assert_eq!(events.length(), 1);
@@ -104,7 +108,10 @@ fn full_scope_roundtrip_recovers_original_and_strips_nonce() {
     // scope = Object.keys(key) — every pseudonym the redact call minted.
     let key_obj: Object = key.clone().dyn_into().expect("key must be a plain object");
     let scope = Object::keys(&key_obj);
-    assert!(scope.length() >= 1, "redact must have produced at least one pseudonym");
+    assert!(
+        scope.length() >= 1,
+        "redact must have produced at least one pseudonym"
+    );
 
     let anchor = js_obj(&[("nonce", JsValue::from_str(NONCE)), ("scope", scope.into())]);
     let reply = format!("{redacted_text}\n{NONCE}");
@@ -116,7 +123,11 @@ fn full_scope_roundtrip_recovers_original_and_strips_nonce() {
     assert_eq!(get_str(&out, "restored"), original);
 
     let events: js_sys::Array = get(&out, "events").dyn_into().unwrap();
-    assert_eq!(events.length(), 0, "a full-scope happy path carries no guard events");
+    assert_eq!(
+        events.length(),
+        0,
+        "a full-scope happy path carries no guard events"
+    );
 }
 
 // ── (c) partial scope: one returned code excluded -> withheld + reported ────
@@ -136,14 +147,20 @@ fn out_of_scope_code_present_in_reply_is_partial_and_withheld() {
 
     let key_obj: Object = key.clone().dyn_into().expect("key must be a plain object");
     let all_codes = Object::keys(&key_obj);
-    assert!(all_codes.length() >= 2, "need two distinct pseudonym codes for this test");
+    assert!(
+        all_codes.length() >= 2,
+        "need two distinct pseudonym codes for this test"
+    );
 
     // Scope covers ONLY the first code; the second is out-of-scope.
     let in_scope = js_sys::Array::new();
     in_scope.push(&all_codes.get(0));
     let excluded_code = all_codes.get(1).as_string().unwrap();
 
-    let anchor = js_obj(&[("nonce", JsValue::from_str(NONCE)), ("scope", in_scope.into())]);
+    let anchor = js_obj(&[
+        ("nonce", JsValue::from_str(NONCE)),
+        ("scope", in_scope.into()),
+    ]);
     let reply = format!("{redacted_text}\n{NONCE}");
 
     let out = restore_guarded(&reply, key, anchor, JsValue::UNDEFINED)
@@ -160,7 +177,10 @@ fn out_of_scope_code_present_in_reply_is_partial_and_withheld() {
             let tokens: js_sys::Array = get(&ev, "tokens")
                 .dyn_into()
                 .expect("out_of_scope_pseudonym must carry tokens");
-            assert!(tokens.length() >= 1, "tokens must list the withheld code(s)");
+            assert!(
+                tokens.length() >= 1,
+                "tokens must list the withheld code(s)"
+            );
         }
     }
     assert!(saw_out_of_scope, "expected an out_of_scope_pseudonym event");
@@ -186,7 +206,11 @@ fn missing_anchor_fails_closed_with_guard_no_anchor_event() {
             .expect("a blocked outcome is not an error");
 
         assert_eq!(get_str(&out, "outcome"), "blocked");
-        assert_eq!(get_str(&out, "restored"), text, "raw input must come back unchanged");
+        assert_eq!(
+            get_str(&out, "restored"),
+            text,
+            "raw input must come back unchanged"
+        );
 
         let events: js_sys::Array = get(&out, "events").dyn_into().unwrap();
         assert_eq!(events.length(), 1);

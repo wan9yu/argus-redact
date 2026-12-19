@@ -27,23 +27,23 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
-use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::*;
 
-use argus_redact_core::coverage::{finalize_entities, FilterScope};
+use argus_redact_core::coverage::{FilterScope, finalize_entities};
 use argus_redact_core::grammar::normalize_grammar_en;
 use argus_redact_core::redact_l1::detect_l1;
-use argus_redact_core::replace::{replace, ReplaceArgs};
+use argus_redact_core::replace::{ReplaceArgs, replace};
 use argus_redact_core::restore::restore_full;
 use argus_redact_core::seed::Salt;
-use argus_redact_core::{restore_full_guarded, Anchor, GuardEventKind, RestoreOutcome};
 use argus_redact_core::streaming::{
     DetectSpans, RedactSegment, StreamingRedactor as CoreStreamingRedactor,
 };
-use argus_redact_core::typeinfo::{build_type_info, Config, EntityConfig};
+use argus_redact_core::typeinfo::{Config, EntityConfig, build_type_info};
+use argus_redact_core::{Anchor, GuardEventKind, RestoreOutcome, restore_full_guarded};
 use argus_redact_core::{
-    detect_languages, kinship_exact, MtRandomSource, PatternMatch, PseudoFactory, SELF_REF_PRONOUNS,
-    TypeInfo,
+    MtRandomSource, PatternMatch, PseudoFactory, SELF_REF_PRONOUNS, TypeInfo, detect_languages,
+    kinship_exact,
 };
 
 // ── pseudonym RNG: the core's CPython-exact MT19937 (shared with PyO3) ───────
@@ -231,7 +231,11 @@ fn to_core_config(opt: Option<HashMap<String, EntityConfigOpt>>) -> Option<Confi
 
 /// Resolve the per-type default `person` / `organization` prefixes from the built-in
 /// `build_type_info` output (so a user `config` prefix override threads through).
-fn lookup_prefix(info: &[(String, argus_redact_core::TypeInfo)], type_: &str, fallback: &str) -> String {
+fn lookup_prefix(
+    info: &[(String, argus_redact_core::TypeInfo)],
+    type_: &str,
+    fallback: &str,
+) -> String {
     info.iter()
         .find(|(k, _)| k == type_)
         .map(|(_, ti)| ti.prefix.clone())
@@ -951,7 +955,7 @@ impl StreamingRedactor {
 // so the language-gated detectors are skipped unless `"auto"` is resolved first.
 #[cfg(test)]
 mod auto_lang_tests {
-    use super::{lang_is_auto, resolve_auto_lang, StringOrVec};
+    use super::{StringOrVec, lang_is_auto, resolve_auto_lang};
     use argus_redact_core::redact_l1::detect_l1;
 
     const LEAKY: &str = "张伟的电话13800138000";
@@ -974,11 +978,18 @@ mod auto_lang_tests {
     #[test]
     fn resolve_auto_lang_recovers_zh_person_and_phone() {
         let resolved = resolve_auto_lang(vec!["auto".to_string()], LEAKY);
-        assert_eq!(resolved, vec!["zh".to_string()], "\"auto\" must resolve to zh");
+        assert_eq!(
+            resolved,
+            vec!["zh".to_string()],
+            "\"auto\" must resolve to zh"
+        );
 
         let d = detect_l1(LEAKY, &resolved, &[]).unwrap();
         assert!(!d.person.is_empty(), "张伟 must be detected as a person");
-        assert!(!d.layer1.is_empty(), "the phone must be detected by the L1 regex");
+        assert!(
+            !d.layer1.is_empty(),
+            "the phone must be detected by the L1 regex"
+        );
     }
 
     /// A concrete lang list is untouched by the resolver.

@@ -23,7 +23,7 @@ use std::collections::{HashMap, HashSet};
 use crate::fakers::{resolve_faker, try_generate_unique_fake};
 use crate::masks::{mask_landline, mask_name, mask_value, resolve_collision};
 use crate::pseudonym::{PseudonymGenerator, RandomSource};
-use crate::seed::{offset_seed, pseudonym_seed_int, resolve_salt, type_seed_offset, Salt};
+use crate::seed::{Salt, offset_seed, pseudonym_seed_int, resolve_salt, type_seed_offset};
 use crate::types::PatternMatch;
 
 const DEFAULT_REDACT_LABEL: &str = "[REDACTED]";
@@ -45,8 +45,12 @@ pub trait PseudoFactory {
 /// `master_key` for this attempt. The re-roll loop lives in core
 /// (`generate_unique_fake_with`); this only produces one `(fake, aliases)`.
 pub trait FakerFactory {
-    fn call_faker(&self, type_: &str, value: &str, master_key: &[u8])
-        -> Result<(String, Vec<String>), String>;
+    fn call_faker(
+        &self,
+        type_: &str,
+        value: &str,
+        master_key: &[u8],
+    ) -> Result<(String, Vec<String>), String>;
 }
 
 /// How the realistic strategy resolves a faker for a type.
@@ -304,8 +308,7 @@ impl<'f, F: PseudoFactory> ReplaceSession<'f, F> {
     ) -> Self {
         let result_key: HashMap<String, String> = initial_key.cloned().unwrap_or_default();
         let mut used_labels: HashSet<String> = HashSet::with_capacity(result_key.len() * 2);
-        let mut reverse_index: HashMap<String, String> =
-            HashMap::with_capacity(result_key.len());
+        let mut reverse_index: HashMap<String, String> = HashMap::with_capacity(result_key.len());
         for (replacement, original) in &result_key {
             used_labels.insert(replacement.clone());
             used_labels.insert(original.clone());
@@ -671,8 +674,10 @@ impl<'f, F: PseudoFactory> ReplaceSession<'f, F> {
                         if self.resolved_salt.is_none() {
                             self.resolved_salt = Some(resolve_salt(self.salt.as_ref())?);
                         }
-                        let salt_bytes =
-                            self.resolved_salt.as_deref().expect("resolved_salt set above");
+                        let salt_bytes = self
+                            .resolved_salt
+                            .as_deref()
+                            .expect("resolved_salt set above");
                         try_generate_unique_fake(
                             faker,
                             &entity.text,
@@ -694,8 +699,10 @@ impl<'f, F: PseudoFactory> ReplaceSession<'f, F> {
                         if self.resolved_salt.is_none() {
                             self.resolved_salt = Some(resolve_salt(self.salt.as_ref())?);
                         }
-                        let salt_bytes =
-                            self.resolved_salt.as_deref().expect("resolved_salt set above");
+                        let salt_bytes = self
+                            .resolved_salt
+                            .as_deref()
+                            .expect("resolved_salt set above");
                         crate::fakers::generate_unique_fake_with(
                             |mk| ff.call_faker(&entity.type_, &entity.text, mk),
                             &entity.text,
@@ -745,7 +752,9 @@ impl<'f, F: PseudoFactory> ReplaceSession<'f, F> {
                     }
                 }
             } else if strategy == "mask" {
-                let (vp, vs) = info.map(|i| (i.visible_prefix, i.visible_suffix)).unwrap_or((0, 0));
+                let (vp, vs) = info
+                    .map(|i| (i.visible_prefix, i.visible_suffix))
+                    .unwrap_or((0, 0));
                 let masked = mask_value(&entity.text, &entity.type_, vp, vs);
                 self.resolve_against_document(
                     &masked,
@@ -978,8 +987,7 @@ fn assemble_splice(chars: &[char], spans_desc: &[SpliceSpan<'_>]) -> String {
         let cur_len = result_chars.len();
         let lo = start.min(cur_len);
         let hi = end.min(cur_len);
-        let mut new_chars =
-            Vec::with_capacity(lo + repl_chars.len() + cur_len.saturating_sub(hi));
+        let mut new_chars = Vec::with_capacity(lo + repl_chars.len() + cur_len.saturating_sub(hi));
         new_chars.extend_from_slice(&result_chars[..lo]);
         new_chars.extend_from_slice(&repl_chars);
         if hi < cur_len {
@@ -1015,7 +1023,11 @@ fn new_gen<F: PseudoFactory>(
     result_key: &HashMap<String, String>,
     factory: &F,
 ) -> PseudonymGenerator<F::Source> {
-    let existing = if result_key.is_empty() { None } else { Some(result_key) };
+    let existing = if result_key.is_empty() {
+        None
+    } else {
+        Some(result_key)
+    };
     PseudonymGenerator::new(prefix, PSEUDONYM_CODE_RANGE, factory.make(seed), existing)
 }
 
@@ -1037,7 +1049,8 @@ fn get_type_gen<'a, F: PseudoFactory>(
     type_gens.entry(entity_type.to_string()).or_insert_with(|| {
         // Prefix: unified_prefix, else DEFAULT_PREFIXES[type] (resolved on the
         // Python side into TypeInfo.prefix, with the type.upper()[:4] fallback).
-        let prefix = unified_prefix.unwrap_or_else(|| info.map(|i| i.prefix.as_str()).unwrap_or(""));
+        let prefix =
+            unified_prefix.unwrap_or_else(|| info.map(|i| i.prefix.as_str()).unwrap_or(""));
         let seed = offset_seed(pseudo_seed_int, type_seed_offset(entity_type) as u64);
         new_gen(prefix, seed, result_key, factory)
     })
@@ -1202,7 +1215,10 @@ mod tests {
         fn make(&self, seed: Option<u64>) -> SeqRng {
             // Derive a small deterministic sequence from the seed.
             let base = (seed.unwrap_or(0) % 1000) as u32 + 1;
-            SeqRng { values: vec![base, base + 1, base + 2, base + 3], idx: 0 }
+            SeqRng {
+                values: vec![base, base + 1, base + 2, base + 3],
+                idx: 0,
+            }
         }
     }
 
@@ -1353,8 +1369,12 @@ mod tests {
 
     struct StubFakerFactory;
     impl FakerFactory for StubFakerFactory {
-        fn call_faker(&self, _type_: &str, value: &str, master_key: &[u8])
-            -> Result<(String, Vec<String>), String> {
+        fn call_faker(
+            &self,
+            _type_: &str,
+            value: &str,
+            master_key: &[u8],
+        ) -> Result<(String, Vec<String>), String> {
             let mut rng = crate::shake_rng::ShakeRng::new(master_key);
             let n = rng.randint(0, 9999);
             Ok((format!("CUST-{value}-{n}"), vec![]))
@@ -1372,17 +1392,31 @@ mod tests {
         let wl = empty_whitelist();
         let ents = vec![pm("acme", "widget", 0, 4)];
         let r = replace(
-            ReplaceArgs { text: "acme", entities: &ents, salt: Some(&Salt::Int(42)),
-                key: None, type_info: &info_map, person_prefix: "P", org_prefix: "O",
-                unified_prefix: None, keep_whitelist: &wl },
-            &SeqFactory, Some(&StubFakerFactory),
-        ).unwrap();
+            ReplaceArgs {
+                text: "acme",
+                entities: &ents,
+                salt: Some(&Salt::Int(42)),
+                key: None,
+                type_info: &info_map,
+                person_prefix: "P",
+                org_prefix: "O",
+                unified_prefix: None,
+                keep_whitelist: &wl,
+            },
+            &SeqFactory,
+            Some(&StubFakerFactory),
+        )
+        .unwrap();
         assert!(r.redacted.starts_with("CUST-acme-"));
         assert_eq!(r.key.get(&r.redacted), Some(&"acme".to_string()));
         // The stub faker returns an EMPTY alias list, so the `if
         // !alias_list.is_empty()` guard must skip the insert — no alias entry.
         // Pins that guard (a mutant inverting it would insert an empty vec).
-        assert!(r.aliases.is_empty(), "empty alias list must not be inserted: {:?}", r.aliases);
+        assert!(
+            r.aliases.is_empty(),
+            "empty alias list must not be inserted: {:?}",
+            r.aliases
+        );
     }
 
     #[test]
@@ -1400,16 +1434,32 @@ mod tests {
         let text = "call 13812345678";
         let ents = vec![pm("13812345678", "phone", 5, 16)];
         let r = replace(
-            ReplaceArgs { text, entities: &ents, salt: Some(&Salt::Int(42)),
-                key: None, type_info: &info_map, person_prefix: "P", org_prefix: "O",
-                unified_prefix: None, keep_whitelist: &wl },
-            &SeqFactory, None,
+            ReplaceArgs {
+                text,
+                entities: &ents,
+                salt: Some(&Salt::Int(42)),
+                key: None,
+                type_info: &info_map,
+                person_prefix: "P",
+                org_prefix: "O",
+                unified_prefix: None,
+                keep_whitelist: &wl,
+            },
+            &SeqFactory,
+            None,
         )
         .unwrap();
         // A built-in fake phone replaces the original (not a P-/pseudonym code,
         // not a CUST- factory string). The value maps back in the key.
-        let fake = r.key.iter().find(|(_, v)| *v == "13812345678").map(|(k, _)| k.clone());
-        assert!(fake.is_some(), "built-in faker should emit a replacement keyed to the original");
+        let fake = r
+            .key
+            .iter()
+            .find(|(_, v)| *v == "13812345678")
+            .map(|(k, _)| k.clone());
+        assert!(
+            fake.is_some(),
+            "built-in faker should emit a replacement keyed to the original"
+        );
         let fake = fake.unwrap();
         assert_ne!(fake, "13812345678");
         assert!(!fake.starts_with("CUST-"));
@@ -1431,10 +1481,19 @@ mod tests {
         let wl = empty_whitelist();
         let ents = vec![pm("acme", "widget", 0, 4)];
         let r = replace(
-            ReplaceArgs { text: "acme", entities: &ents, salt: Some(&Salt::Int(42)),
-                key: None, type_info: &info_map, person_prefix: "P", org_prefix: "O",
-                unified_prefix: None, keep_whitelist: &wl },
-            &SeqFactory, None,
+            ReplaceArgs {
+                text: "acme",
+                entities: &ents,
+                salt: Some(&Salt::Int(42)),
+                key: None,
+                type_info: &info_map,
+                person_prefix: "P",
+                org_prefix: "O",
+                unified_prefix: None,
+                keep_whitelist: &wl,
+            },
+            &SeqFactory,
+            None,
         )
         .unwrap();
         // Per-type pseudonym code with the "W" prefix, not a built-in fake or a
@@ -1484,8 +1543,14 @@ mod tests {
             .find(|(_, v)| *v == "张三")
             .map(|(k, _)| k.clone())
             .expect("person must have a replacement");
-        let alias_list = r.aliases.get(&fake).expect("fake must have aliases recorded");
-        assert!(!alias_list.is_empty(), "recorded alias list must be non-empty");
+        let alias_list = r
+            .aliases
+            .get(&fake)
+            .expect("fake must have aliases recorded");
+        assert!(
+            !alias_list.is_empty(),
+            "recorded alias list must be non-empty"
+        );
     }
 
     #[test]
@@ -1521,7 +1586,10 @@ mod tests {
             .find(|(_, v)| *v == "阿里巴巴")
             .map(|(k, _)| k.clone())
             .expect("organization must have a pseudonym code");
-        assert!(code.starts_with("O-"), "org must use org_prefix, got {code}");
+        assert!(
+            code.starts_with("O-"),
+            "org must use org_prefix, got {code}"
+        );
         assert!(!code.starts_with("P-"), "org must NOT use person generator");
         assert!(r.redacted.contains(&code));
     }
@@ -1558,7 +1626,10 @@ mod tests {
             .find(|(_, v)| *v == "张三")
             .map(|(k, _)| k.clone())
             .expect("person must have a pseudonym code");
-        assert!(code.starts_with("P-"), "person must use person_prefix, got {code}");
+        assert!(
+            code.starts_with("P-"),
+            "person must use person_prefix, got {code}"
+        );
         assert!(!code.starts_with("O-"), "person must NOT use org generator");
     }
 
@@ -1601,7 +1672,10 @@ mod tests {
     impl PseudoFactory for ConstFactory {
         type Source = SeqRng;
         fn make(&self, _seed: Option<u64>) -> SeqRng {
-            SeqRng { values: vec![7, 7, 8], idx: 0 }
+            SeqRng {
+                values: vec![7, 7, 8],
+                idx: 0,
+            }
         }
     }
 
@@ -1618,10 +1692,7 @@ mod tests {
         info_map.insert("phone".to_string(), info("remove", ""));
         let wl = empty_whitelist();
         let text = "王 138";
-        let ents = vec![
-            pm("王", "person", 0, 1),
-            pm("138", "phone", 2, 5),
-        ];
+        let ents = vec![pm("王", "person", 0, 1), pm("138", "phone", 2, 5)];
         let r = replace(
             ReplaceArgs {
                 text,
@@ -1641,7 +1712,12 @@ mod tests {
         // Both originals survive in the key under DISTINCT codes.
         assert_eq!(r.key.len(), 2, "both entities must be keyed: {:?}", r.key);
         let codes: HashSet<&String> = r.key.keys().collect();
-        assert_eq!(codes.len(), 2, "codes must be distinct (no overwrite): {:?}", r.key);
+        assert_eq!(
+            codes.len(),
+            2,
+            "codes must be distinct (no overwrite): {:?}",
+            r.key
+        );
         assert_eq!(r.key.get("U-00007"), Some(&"王".to_string()));
         assert_eq!(r.key.get("U-00008"), Some(&"138".to_string()));
         // Round-trip: both codes appear in the redacted text.
@@ -1711,7 +1787,12 @@ mod tests {
         assert_eq!(r.mask_collisions, vec!["phone".to_string()]);
         // The collided entry is NOT dropped — both originals stay in the key
         // (direct in-process restore still works); only the signal is added.
-        assert_eq!(r.key.len(), 2, "both originals must stay keyed: {:?}", r.key);
+        assert_eq!(
+            r.key.len(),
+            2,
+            "both originals must stay keyed: {:?}",
+            r.key
+        );
         assert_eq!(r.key.get("138****5678"), Some(&"13812345678".to_string()));
         assert_eq!(r.key.get("138****5678①"), Some(&"13800005678".to_string()));
     }
@@ -1744,7 +1825,11 @@ mod tests {
             None,
         )
         .unwrap();
-        assert!(r.mask_collisions.is_empty(), "no collision expected: {:?}", r.mask_collisions);
+        assert!(
+            r.mask_collisions.is_empty(),
+            "no collision expected: {:?}",
+            r.mask_collisions
+        );
     }
 
     #[test]
@@ -1905,7 +1990,10 @@ mod tests {
                 let deduped = dedup_desc(&raw);
                 let (prod, fast) = production(&chars, &deduped);
                 let refr = reference(&chars, &deduped);
-                assert_eq!(prod, refr, "divergence: text={text:?} raw={raw:?} fast={fast}");
+                assert_eq!(
+                    prod, refr,
+                    "divergence: text={text:?} raw={raw:?} fast={fast}"
+                );
                 if fast {
                     fast_seen += 1;
                 } else {
@@ -1959,7 +2047,10 @@ mod tests {
     impl PseudoFactory for DocCollisionFactory {
         type Source = SeqRng;
         fn make(&self, _seed: Option<u64>) -> SeqRng {
-            SeqRng { values: vec![83811, 42], idx: 0 }
+            SeqRng {
+                values: vec![83811, 42],
+                idx: 0,
+            }
         }
     }
 
@@ -1971,10 +2062,19 @@ mod tests {
             vec!["P-83811".to_string()]
         );
         // Start-of-text, space, and punctuation leading all qualify.
-        assert_eq!(scan_code_tokens("P-12345", &["P"]), vec!["P-12345".to_string()]);
-        assert_eq!(scan_code_tokens(" P-12345", &["P"]), vec!["P-12345".to_string()]);
+        assert_eq!(
+            scan_code_tokens("P-12345", &["P"]),
+            vec!["P-12345".to_string()]
+        );
+        assert_eq!(
+            scan_code_tokens(" P-12345", &["P"]),
+            vec!["P-12345".to_string()]
+        );
         // A bracketed doc token seeds the BARE code (brackets added after reserve).
-        assert_eq!(scan_code_tokens("[X-94349]", &["X"]), vec!["X-94349".to_string()]);
+        assert_eq!(
+            scan_code_tokens("[X-94349]", &["X"]),
+            vec!["X-94349".to_string()]
+        );
         // Leading ASCII alphanumeric (mid-identifier) is rejected.
         assert!(scan_code_tokens("AP-83811", &["P"]).is_empty());
         assert!(scan_code_tokens("9P-83811", &["P"]).is_empty());
@@ -2206,7 +2306,11 @@ mod tests {
         let out = s.process(text, &ents, &info_map, &wl, None).unwrap();
         // The phone is deleted with no surrogate; no key entry registered.
         assert_eq!(out, "打 ");
-        assert!(s.result_key.is_empty(), "empty replacement registers no key: {:?}", s.result_key);
+        assert!(
+            s.result_key.is_empty(),
+            "empty replacement registers no key: {:?}",
+            s.result_key
+        );
     }
 
     #[test]
@@ -2283,12 +2387,18 @@ mod tests {
             .next()
             .expect("person mints a code")
             .clone();
-        let org_code = run(false, "乙", &[pm("乙", "organization", 0, 1)], &info_map, &wl)
-            .1
-            .keys()
-            .next()
-            .expect("organization mints a code")
-            .clone();
+        let org_code = run(
+            false,
+            "乙",
+            &[pm("乙", "organization", 0, 1)],
+            &info_map,
+            &wl,
+        )
+        .1
+        .keys()
+        .next()
+        .expect("organization mints a code")
+        .clone();
 
         // Non-colliding building blocks: CJK filler + entity values whose masks /
         // codes cannot appear in the filler.
@@ -2298,14 +2408,14 @@ mod tests {
         let entity_kinds: [(&str, &str); 10] = [
             ("张三", "person"),
             ("字节跳动", "organization"),
-            ("13812345678", "phone"),          // mask_value
-            ("王芳", "zh_name"),               // mask_name
-            ("秘密", "misc"),                  // remove → per-type code
+            ("13812345678", "phone"),            // mask_value
+            ("王芳", "zh_name"),                 // mask_name
+            ("秘密", "misc"),                    // remove → per-type code
             ("110101199003074610", "id_number"), // category
-            ("机密", "custom_repl"),           // remove + replacement
-            ("删除", "deleted"),               // remove + empty replacement
-            ("010-12345678", "landline"),      // mask_landline
-            ("绝密", "fallback"),              // [REDACTED] default
+            ("机密", "custom_repl"),             // remove + replacement
+            ("删除", "deleted"),                 // remove + empty replacement
+            ("010-12345678", "landline"),        // mask_landline
+            ("绝密", "fallback"),                // [REDACTED] default
         ];
 
         let prefixes: Vec<&str> = vec!["P", "O", "PH", "N", "M", "ID", "C", "D", "L", "F"];
@@ -2361,8 +2471,7 @@ mod tests {
             }
 
             // Independent seed set for this text (same prefixes `process` scans).
-            let seeded: HashSet<String> =
-                scan_code_tokens(&text, &prefixes).into_iter().collect();
+            let seeded: HashSet<String> = scan_code_tokens(&text, &prefixes).into_iter().collect();
 
             let (out0, key0, mc0) = run(false, &text, &ents, &info_map, &wl);
             let (out1, key1, mc1) = run(true, &text, &ents, &info_map, &wl);
@@ -2403,7 +2512,10 @@ mod tests {
             }
         }
 
-        assert!(identical > 0, "fuzz never exercised the byte-identical path");
+        assert!(
+            identical > 0,
+            "fuzz never exercised the byte-identical path"
+        );
         assert!(
             diverged > 0,
             "fuzz never exercised the collision-fix (divergent) path"

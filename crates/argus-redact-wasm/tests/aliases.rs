@@ -79,8 +79,7 @@ fn restore_without_aliases_leaves_the_alias_form_unrestored() {
 fn restore_treats_null_aliases_the_same_as_undefined() {
     let key = js_obj(&[("王五", JsValue::from_str("王建国"))]);
 
-    let restored =
-        restore("Wang Wu phoned", key, JsValue::NULL).expect("restore should succeed");
+    let restored = restore("Wang Wu phoned", key, JsValue::NULL).expect("restore should succeed");
 
     assert_eq!(restored, "Wang Wu phoned");
 }

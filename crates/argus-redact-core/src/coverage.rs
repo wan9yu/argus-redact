@@ -18,7 +18,7 @@
 
 use std::collections::HashSet;
 
-use crate::hints::{filter_self_reference, get_self_reference_tier, Hint};
+use crate::hints::{Hint, filter_self_reference, get_self_reference_tier};
 use crate::merger::merge_entities_with_text;
 use crate::types::PatternMatch;
 
@@ -50,7 +50,11 @@ impl<'a> FilterScope<'a> {
         types_exclude: Option<&'a HashSet<String>>,
         drop_self_reference: bool,
     ) -> Self {
-        FilterScope { types, types_exclude, drop_self_reference }
+        FilterScope {
+            types,
+            types_exclude,
+            drop_self_reference,
+        }
     }
 
     /// Build the scope the way the pipeline's own filters are configured:
@@ -166,8 +170,11 @@ pub fn finalize_entities(
     // something — the restore step below needs it. A merged entity's type is
     // always some pre-merge entity's type, so when every pre-merge entity is
     // admitted no filter drops anything and no coverage can be lost.
-    let pre_merge: Option<Vec<PatternMatch>> =
-        if scope.admits_all(&entities) { None } else { Some(entities.clone()) };
+    let pre_merge: Option<Vec<PatternMatch>> = if scope.admits_all(&entities) {
+        None
+    } else {
+        Some(entities.clone())
+    };
     let merged = merge_entities_with_text(entities, text);
     // One Option carrying both halves — `merged` is moved into the filter below,
     // so its spans must be taken first, and the snapshot is only ever useful
@@ -230,13 +237,20 @@ mod tests {
     // Built the same way `hints.rs`'s own `srt` test helper builds it.
     fn srt(tier: u8) -> Hint {
         Hint {
-            kind: HintKind::SelfReferenceTier { tier, has_kinship: false },
+            kind: HintKind::SelfReferenceTier {
+                tier,
+                has_kinship: false,
+            },
         }
     }
 
     #[test]
     fn admits_everything_with_an_empty_scope() {
-        let scope = FilterScope { types: None, types_exclude: None, drop_self_reference: false };
+        let scope = FilterScope {
+            types: None,
+            types_exclude: None,
+            drop_self_reference: false,
+        };
         assert!(scope.admits(&pm("x", "phone", 0, 1)));
         assert!(scope.admits(&pm("x", "self_reference", 0, 1)));
     }
@@ -257,8 +271,16 @@ mod tests {
 
     #[test]
     fn drops_self_reference_only_when_flagged() {
-        let on = FilterScope { types: None, types_exclude: None, drop_self_reference: true };
-        let off = FilterScope { types: None, types_exclude: None, drop_self_reference: false };
+        let on = FilterScope {
+            types: None,
+            types_exclude: None,
+            drop_self_reference: true,
+        };
+        let off = FilterScope {
+            types: None,
+            types_exclude: None,
+            drop_self_reference: false,
+        };
         assert!(!on.admits(&pm("我们", "self_reference", 0, 2)));
         assert!(off.admits(&pm("我们", "self_reference", 0, 2)));
     }
@@ -267,7 +289,11 @@ mod tests {
     fn no_loss_returns_the_filtered_list_untouched() {
         let pre = vec![pm("13800138000", "phone", 15, 26)];
         let merged = pre.clone();
-        let scope = FilterScope { types: None, types_exclude: None, drop_self_reference: false };
+        let scope = FilterScope {
+            types: None,
+            types_exclude: None,
+            drop_self_reference: false,
+        };
         let (out, restored) =
             restore_lost_coverage(&pre, &spans(&merged), merged.clone(), &scope, "irrelevant");
         assert_eq!(out, merged);
@@ -281,9 +307,13 @@ mod tests {
         let phone = pm("13800138000", "phone", 15, 26);
         let sr = pm("number 13800138000", "self_reference", 8, 26);
         let pre = vec![phone.clone(), sr.clone()];
-        let merged = vec![sr];              // merge picked the priority span
+        let merged = vec![sr]; // merge picked the priority span
         let filtered: Vec<PatternMatch> = vec![]; // tier filter dropped it
-        let scope = FilterScope { types: None, types_exclude: None, drop_self_reference: true };
+        let scope = FilterScope {
+            types: None,
+            types_exclude: None,
+            drop_self_reference: true,
+        };
         let (out, restored) = restore_lost_coverage(
             &pre,
             &spans(&merged),
@@ -305,8 +335,11 @@ mod tests {
         let merged = vec![med];
         let filtered: Vec<PatternMatch> = vec![];
         let keep = set(&["phone"]);
-        let scope =
-            FilterScope { types: Some(&keep), types_exclude: None, drop_self_reference: false };
+        let scope = FilterScope {
+            types: Some(&keep),
+            types_exclude: None,
+            drop_self_reference: false,
+        };
         let (out, restored) = restore_lost_coverage(
             &pre,
             &spans(&merged),
@@ -326,9 +359,13 @@ mod tests {
         let fp = pm("于江苏省", "person", 58, 62);
         let addr = pm("江苏省南京市鼓楼区1号", "address", 59, 70);
         let pre = vec![fp, addr.clone()];
-        let merged = vec![addr.clone()];   // `fp` is NOT covered by `addr` (58 < 59)
+        let merged = vec![addr.clone()]; // `fp` is NOT covered by `addr` (58 < 59)
         let filtered = vec![addr.clone()];
-        let scope = FilterScope { types: None, types_exclude: None, drop_self_reference: false };
+        let scope = FilterScope {
+            types: None,
+            types_exclude: None,
+            drop_self_reference: false,
+        };
         let (out, restored) =
             restore_lost_coverage(&pre, &spans(&merged), filtered, &scope, "irrelevant");
         assert_eq!(out, vec![addr]);
@@ -343,7 +380,11 @@ mod tests {
         let pre = vec![sr.clone()];
         let merged = vec![sr];
         let filtered: Vec<PatternMatch> = vec![];
-        let scope = FilterScope { types: None, types_exclude: None, drop_self_reference: true };
+        let scope = FilterScope {
+            types: None,
+            types_exclude: None,
+            drop_self_reference: true,
+        };
         let (out, restored) =
             restore_lost_coverage(&pre, &spans(&merged), filtered, &scope, "irrelevant");
         assert!(out.is_empty());
@@ -359,8 +400,11 @@ mod tests {
         let pre = vec![phone, id, phone2, big.clone()];
         let merged = vec![big];
         let keep = set(&["phone", "id_number"]);
-        let scope =
-            FilterScope { types: Some(&keep), types_exclude: None, drop_self_reference: false };
+        let scope = FilterScope {
+            types: Some(&keep),
+            types_exclude: None,
+            drop_self_reference: false,
+        };
         let (out, restored) = restore_lost_coverage(
             &pre,
             &spans(&merged),
@@ -382,7 +426,10 @@ mod tests {
 
         for tier in [2u8, 3u8] {
             let scope = FilterScope::from_hints(None, None, &[srt(tier)]);
-            assert!(scope.drop_self_reference, "tier {tier} should drop self_reference");
+            assert!(
+                scope.drop_self_reference,
+                "tier {tier} should drop self_reference"
+            );
         }
 
         let no_hint = FilterScope::from_hints(None, None, &[]);
@@ -405,16 +452,25 @@ mod tests {
     #[test]
     fn admits_all_is_true_only_when_every_entity_is_admitted() {
         let keep = set(&["phone"]);
-        let type_scope =
-            FilterScope { types: Some(&keep), types_exclude: None, drop_self_reference: false };
+        let type_scope = FilterScope {
+            types: Some(&keep),
+            types_exclude: None,
+            drop_self_reference: false,
+        };
         assert!(type_scope.admits_all(&[pm("x", "phone", 0, 1), pm("y", "phone", 2, 3)]));
         // Type-filter reason: `medical` is not in the keep-list.
         assert!(!type_scope.admits_all(&[pm("x", "phone", 0, 1), pm("y", "medical", 2, 3)]));
 
-        let sr_scope = FilterScope { types: None, types_exclude: None, drop_self_reference: true };
+        let sr_scope = FilterScope {
+            types: None,
+            types_exclude: None,
+            drop_self_reference: true,
+        };
         assert!(sr_scope.admits_all(&[pm("x", "phone", 0, 1)]));
         // Self-reference reason.
-        assert!(!sr_scope.admits_all(&[pm("x", "phone", 0, 1), pm("我们", "self_reference", 2, 4)]));
+        assert!(
+            !sr_scope.admits_all(&[pm("x", "phone", 0, 1), pm("我们", "self_reference", 2, 4)])
+        );
     }
 
     #[test]
@@ -428,15 +484,24 @@ mod tests {
         let phone = pm("13800138000", "phone", 15, 26);
         let id = pm("110101199003074610", "id_number", 30, 48);
         let pre = vec![phone.clone(), id.clone()];
-        let scope = FilterScope { types: None, types_exclude: None, drop_self_reference: false };
+        let scope = FilterScope {
+            types: None,
+            types_exclude: None,
+            drop_self_reference: false,
+        };
         assert!(scope.admits_all(&pre));
 
         // Nothing the filters legitimately remove, so the filtered set is
         // whatever the merge produced, untouched.
         let merged = pre.clone();
         let filtered = merged.clone();
-        let (out, restored) =
-            restore_lost_coverage(&pre, &spans(&merged), filtered.clone(), &scope, "irrelevant");
+        let (out, restored) = restore_lost_coverage(
+            &pre,
+            &spans(&merged),
+            filtered.clone(),
+            &scope,
+            "irrelevant",
+        );
         assert_eq!(out, filtered);
         assert!(restored.is_empty());
     }

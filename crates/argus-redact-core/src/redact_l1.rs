@@ -49,19 +49,19 @@
 
 use std::collections::HashSet;
 
-use crate::cancel::{poll_abort, CancelFlag, DetectError};
-use crate::coverage::{finalize_entities, FilterScope};
+use crate::cancel::{CancelFlag, DetectError, poll_abort};
+use crate::coverage::{FilterScope, finalize_entities};
 use crate::data::{all_langs, builtin_patterns};
 use crate::fanout;
 use crate::grammar::normalize_grammar_en;
-use crate::hints::{get_person_threshold, produce_hints_l1, Hint};
+use crate::hints::{Hint, get_person_threshold, produce_hints_l1};
 use crate::normalize::{
     finalize, map_spans_to_original, normalize_core, normalize_text_for_person,
 };
 use crate::occupation::detect_occupation_zh;
-use crate::patterns::{match_patterns_cancellable, PatternConfig, PatternError};
+use crate::patterns::{PatternConfig, PatternError, match_patterns_cancellable};
 use crate::regions::detect_regions_zh;
-use crate::replace::{replace, FakerFactory, PseudoFactory, ReplaceArgs, ReplaceResult, TypeInfo};
+use crate::replace::{FakerFactory, PseudoFactory, ReplaceArgs, ReplaceResult, TypeInfo, replace};
 use crate::reserved_range::{CharOffsetCursor, char_slice};
 use crate::types::PatternMatch;
 use crate::{person_en, person_zh};
@@ -196,8 +196,7 @@ fn map_matches_to_original(
 ) -> Vec<PatternMatch> {
     match offset_map {
         Some(map) if !matches.is_empty() => {
-            let spans: Vec<(usize, usize)> =
-                matches.iter().map(|m| (m.start, m.end)).collect();
+            let spans: Vec<(usize, usize)> = matches.iter().map(|m| (m.start, m.end)).collect();
             let mapped = map_spans_to_original(&spans, Some(map), orig_len);
             matches
                 .iter()
@@ -343,8 +342,7 @@ pub fn detect_l1_cancellable(
     //    this (the helper clones), so the zh person detector can reuse it as
     //    detect-coord pii_entities below.
     let orig_len = text.chars().count();
-    let mut layer1 =
-        map_matches_to_original(&layer1_raw, text, offset_map.as_deref(), orig_len);
+    let mut layer1 = map_matches_to_original(&layer1_raw, text, offset_map.as_deref(), orig_len);
 
     // 3b. Detection fan-out. The base `detect_text` is ONE reading of the
     //     text's ambiguous digit glyphs — exotic/CJK homographs folded per the
@@ -417,8 +415,7 @@ pub fn detect_l1_cancellable(
                         .into_iter()
                         .filter(|m| m.confidence >= 1.0)
                         .collect();
-                let spans: Vec<(usize, usize)> =
-                    results.iter().map(|m| (m.start, m.end)).collect();
+                let spans: Vec<(usize, usize)> = results.iter().map(|m| (m.start, m.end)).collect();
                 let mapped = map_spans_to_original(&spans, Some(cand_omap), orig_len);
                 for (m, (s, e)) in results.iter().zip(mapped) {
                     let key = (m.type_.clone(), s, e);
@@ -551,10 +548,16 @@ pub fn detect_l1_cancellable(
         (text.to_string(), None)
     };
     let person_use_normalized = person_offset_map.is_some();
-    let person_detect_text: &str =
-        if person_use_normalized { &person_normalized } else { text };
+    let person_detect_text: &str = if person_use_normalized {
+        &person_normalized
+    } else {
+        text
+    };
     let scan_names: Vec<String> = if person_use_normalized {
-        names.iter().map(|n| normalize_text_for_person(n).0).collect()
+        names
+            .iter()
+            .map(|n| normalize_text_for_person(n).0)
+            .collect()
     } else {
         names.to_vec()
     };
@@ -566,23 +569,15 @@ pub fn detect_l1_cancellable(
     // so-far `person`/`regions`/… Vec can never escape as a partial `Ok`.
     poll_abort!(cancel); // phase 1: person_zh
     if has_zh {
-        let mut zh = person_zh::detect_person_names(
-            person_detect_text,
-            &layer1_raw,
-            &scan_names,
-            threshold,
-        );
+        let mut zh =
+            person_zh::detect_person_names(person_detect_text, &layer1_raw, &scan_names, threshold);
         tag_layer(&mut zh, LAYER_REGEX);
         person.extend(zh);
     }
     poll_abort!(cancel); // phase 2: person_en
     if has_en {
-        let mut en = person_en::detect_person_names(
-            person_detect_text,
-            &layer1_raw,
-            &scan_names,
-            threshold,
-        );
+        let mut en =
+            person_en::detect_person_names(person_detect_text, &layer1_raw, &scan_names, threshold);
         tag_layer(&mut en, LAYER_REGEX);
         person.extend(en);
     }
@@ -634,12 +629,7 @@ pub fn detect_l1_cancellable(
     //    digit-free WITHOUT the digit step) is byte-identical to the pre-change
     //    behavior. Uses the PERSON offset map (positions equal the full map, but
     //    keep them paired with the text they describe).
-    let person = map_matches_to_original(
-        &person,
-        text,
-        person_offset_map.as_deref(),
-        orig_len,
-    );
+    let person = map_matches_to_original(&person, text, person_offset_map.as_deref(), orig_len);
 
     // 10. Evidence-gated Chinese admin-region detection (only when "zh" is in
     //     lang). Runs on the SAME person-detect-text (digit-step-skipped
@@ -799,8 +789,15 @@ pub fn redact_l1<F: PseudoFactory>(
 
     // 1. Raw L1 detection (layer1 ++ person) + hints. Destructure to MOVE the
     //    entity vecs (no clone — this bundled fast path discards `d` afterward).
-    let DetectL1Result { layer1, person, regions, job_titles, framework, hints, .. } =
-        detect_l1(text, lang, names).map_err(|e| e.to_string())?;
+    let DetectL1Result {
+        layer1,
+        person,
+        regions,
+        job_titles,
+        framework,
+        hints,
+        ..
+    } = detect_l1(text, lang, names).map_err(|e| e.to_string())?;
     let mut entities = layer1;
     entities.extend(person);
     entities.extend(regions);
@@ -898,10 +895,7 @@ mod tests {
         for lang in ["ja", "ko", "de", "uk", "in", "br"] {
             let configs = load_patterns(&[lang.to_string()]);
             assert_eq!(
-                configs
-                    .iter()
-                    .filter(|c| c.type_ == "credit_card")
-                    .count(),
+                configs.iter().filter(|c| c.type_ == "credit_card").count(),
                 1,
                 "{lang} must load exactly one card pattern"
             );
@@ -924,7 +918,10 @@ mod tests {
         // Requesting en alongside zh loads en's patterns natively rather than through
         // the neutral cross-load — still exactly one pattern of each type, no dupes.
         let configs = load_patterns(&["zh".to_string(), "en".to_string()]);
-        assert_eq!(configs.iter().filter(|c| c.type_ == "credit_card").count(), 1);
+        assert_eq!(
+            configs.iter().filter(|c| c.type_ == "credit_card").count(),
+            1
+        );
         assert_eq!(configs.iter().filter(|c| c.type_ == "bank_card").count(), 1);
     }
 
@@ -1010,9 +1007,10 @@ mod tests {
         for h in got {
             match &h.kind {
                 HintKind::TextIntent { intent: i } => intent = Some(i.clone()),
-                HintKind::SelfReferenceTier { tier: t, has_kinship: k } => {
-                    tier = Some((*t, *k))
-                }
+                HintKind::SelfReferenceTier {
+                    tier: t,
+                    has_kinship: k,
+                } => tier = Some((*t, *k)),
                 HintKind::PiiDensity { .. } | HintKind::NearMissFormat { .. } => {}
             }
         }
@@ -1046,7 +1044,11 @@ mod tests {
     fn zh_phone_id_with_normalize_and_near_misses() {
         // normalize_text changes the text (CN punctuation/digits) → map-span path.
         // id_number/credit_code fail validation → near-misses.
-        let r = run("我叫张伟，电话13800138000，身份证110101199003078888。", &["zh"], &[]);
+        let r = run(
+            "我叫张伟，电话13800138000，身份证110101199003078888。",
+            &["zh"],
+            &[],
+        );
         assert_entities(
             &r.layer1_and_person(),
             &[
@@ -1055,7 +1057,13 @@ mod tests {
                 ("张伟", "person", 2, 4, 1.0, 1),
             ],
         );
-        assert_hints(&r.hints, &[("self_reference_tier (tier=1)", Some((1, false))), ("narrative", None)]);
+        assert_hints(
+            &r.hints,
+            &[
+                ("self_reference_tier (tier=1)", Some((1, false))),
+                ("narrative", None),
+            ],
+        );
         assert_near_misses(
             &r.near_misses,
             &[
@@ -1076,7 +1084,11 @@ mod tests {
 
     #[test]
     fn en_names_neutral() {
-        let r = run("Contact John Smith or Mary Johnson at the office.", &["en"], &[]);
+        let r = run(
+            "Contact John Smith or Mary Johnson at the office.",
+            &["en"],
+            &[],
+        );
         assert_entities(
             &r.layer1_and_person(),
             &[
@@ -1090,8 +1102,15 @@ mod tests {
 
     #[test]
     fn en_known_name_exact() {
-        let r = run("Reach out to Zaphod about the project.", &["en"], &["Zaphod"]);
-        assert_entities(&r.layer1_and_person(), &[("Zaphod", "person", 13, 19, 1.0, 1)]);
+        let r = run(
+            "Reach out to Zaphod about the project.",
+            &["en"],
+            &["Zaphod"],
+        );
+        assert_entities(
+            &r.layer1_and_person(),
+            &[("Zaphod", "person", 13, 19, 1.0, 1)],
+        );
         assert_hints(&r.hints, &[("neutral", None)]);
     }
 
@@ -1099,7 +1118,11 @@ mod tests {
     fn instruction_suppresses_threshold_tier3() {
         // "Please tell me" → instruction → person_threshold 1.2, but en ignores
         // threshold (surname-list match) so Michael Brown still appears.
-        let r = run("Please tell me about Michael Brown's account.", &["en"], &[]);
+        let r = run(
+            "Please tell me about Michael Brown's account.",
+            &["en"],
+            &[],
+        );
         assert_entities(
             &r.layer1_and_person(),
             &[
@@ -1107,7 +1130,13 @@ mod tests {
                 ("Michael Brown", "person", 21, 34, 1.0, 1),
             ],
         );
-        assert_hints(&r.hints, &[("self_reference_tier (tier=3)", Some((3, false))), ("instruction", None)]);
+        assert_hints(
+            &r.hints,
+            &[
+                ("self_reference_tier (tier=3)", Some((3, false))),
+                ("instruction", None),
+            ],
+        );
     }
 
     #[test]
@@ -1121,7 +1150,13 @@ mod tests {
                 ("13912345678", "phone", 6, 17, 1.0, 1),
             ],
         );
-        assert_hints(&r.hints, &[("self_reference_tier (tier=1,kin)", Some((1, true))), ("narrative", None)]);
+        assert_hints(
+            &r.hints,
+            &[
+                ("self_reference_tier (tier=1,kin)", Some((1, true))),
+                ("narrative", None),
+            ],
+        );
     }
 
     #[test]
@@ -1174,13 +1209,23 @@ mod tests {
                 ("我的", "self_reference", 14, 16, 1.0, 1),
             ],
         );
-        assert_hints(&r.hints, &[("self_reference_tier (tier=1)", Some((1, false))), ("narrative", None)]);
+        assert_hints(
+            &r.hints,
+            &[
+                ("self_reference_tier (tier=1)", Some((1, false))),
+                ("narrative", None),
+            ],
+        );
     }
 
     #[test]
     fn zh_en_combined_order_zh_then_en() {
         // Both detectors run; person order is zh (张伟) then en (John Smith).
-        let r = run("张伟 and John Smith met, phone 13800138000", &["zh", "en"], &[]);
+        let r = run(
+            "张伟 and John Smith met, phone 13800138000",
+            &["zh", "en"],
+            &[],
+        );
         assert_entities(
             &r.layer1_and_person(),
             &[
@@ -1204,7 +1249,13 @@ mod tests {
                 ("我", "self_reference", 17, 18, 1.0, 1),
             ],
         );
-        assert_hints(&r.hints, &[("self_reference_tier (tier=1)", Some((1, false))), ("narrative", None)]);
+        assert_hints(
+            &r.hints,
+            &[
+                ("self_reference_tier (tier=1)", Some((1, false))),
+                ("narrative", None),
+            ],
+        );
     }
 
     // ── Names-only fallback (redact.py:268-283) ──────────────────────────────
@@ -1225,7 +1276,11 @@ mod tests {
         // The reviewer's differential case: lang=["ja"] (neither zh nor en), so
         // the fallback fires for each known name. Python _detect output:
         //   [('Zaphod','person',8,14,1.0,1), ('Trillian','person',19,27,1.0,1)]
-        let r = run("Talk to Zaphod and Trillian please", &["ja"], &["Zaphod", "Trillian"]);
+        let r = run(
+            "Talk to Zaphod and Trillian please",
+            &["ja"],
+            &["Zaphod", "Trillian"],
+        );
         assert_entities(
             &r.layer1_and_person(),
             &[
@@ -1254,7 +1309,10 @@ mod tests {
         // An empty name in the list is skipped (Python `if not name: continue`):
         // no match, no panic. Python: [('Zaphod','person',0,6,1.0,1)]
         let r = run("Zaphod is here", &["ja"], &["", "Zaphod"]);
-        assert_entities(&r.layer1_and_person(), &[("Zaphod", "person", 0, 6, 1.0, 1)]);
+        assert_entities(
+            &r.layer1_and_person(),
+            &[("Zaphod", "person", 0, 6, 1.0, 1)],
+        );
     }
 
     #[test]
@@ -1274,7 +1332,10 @@ mod tests {
         // matters is the fallback condition (`!has_zh && !has_en`) excludes this.
         // Python _detect(lang=["zh"]): [('Zaphod','person',0,6,1.0,1)]
         let r = run("Zaphod here", &["zh"], &["Zaphod"]);
-        assert_entities(&r.layer1_and_person(), &[("Zaphod", "person", 0, 6, 1.0, 1)]);
+        assert_entities(
+            &r.layer1_and_person(),
+            &[("Zaphod", "person", 0, 6, 1.0, 1)],
+        );
     }
 
     #[test]
@@ -1282,7 +1343,10 @@ mod tests {
         // When "en" is in lang the en person branch handles names; the fallback is
         // suppressed. Python _detect(lang=["en"]): [('Zaphod','person',0,6,1.0,1)]
         let r = run("Zaphod here", &["en"], &["Zaphod"]);
-        assert_entities(&r.layer1_and_person(), &[("Zaphod", "person", 0, 6, 1.0, 1)]);
+        assert_entities(
+            &r.layer1_and_person(),
+            &[("Zaphod", "person", 0, 6, 1.0, 1)],
+        );
     }
 
     // ── Mutation-kill guard: the oversize input boundary (detect_l1 L178) ─────
@@ -1301,7 +1365,10 @@ mod tests {
         let text = "a".repeat(crate::MAX_INPUT_SIZE);
         assert_eq!(text.len(), crate::MAX_INPUT_SIZE);
         let r = detect_l1(&text, &s(&["en"]), &[]);
-        assert!(r.is_ok(), "exactly-MAX_INPUT_SIZE input must not be rejected");
+        assert!(
+            r.is_ok(),
+            "exactly-MAX_INPUT_SIZE input must not be rejected"
+        );
     }
 
     #[test]
@@ -1344,7 +1411,11 @@ mod tests {
         // 13⑧00138000 — the interior circled ⑧ is a minority of the run, so the base
         // leaves it unfolded and the run breaks; the fold-all candidate folds ⑧→8.
         let r = detect_l1("请拨打 13\u{2467}00138000 咨询", &s(&["zh"]), &[]).unwrap();
-        assert_eq!(phone_spans(&r).len(), 1, "interior exotic must fold-and-detect");
+        assert_eq!(
+            phone_spans(&r).len(),
+            1,
+            "interior exotic must fold-and-detect"
+        );
     }
 
     #[test]
@@ -1352,7 +1423,11 @@ mod tests {
         // 13八00138000 — 八 is a lone CJK-digit homograph in an ASCII run; the base
         // majority guard keeps it, the fold-all candidate folds 八→8.
         let r = detect_l1("请拨打 13八00138000 咨询", &s(&["zh"]), &[]).unwrap();
-        assert_eq!(phone_spans(&r).len(), 1, "CJK homograph must fold-and-detect");
+        assert_eq!(
+            phone_spans(&r).len(),
+            1,
+            "CJK homograph must fold-and-detect"
+        );
     }
 
     #[test]
@@ -1362,7 +1437,11 @@ mod tests {
         // re-inserts the boundary; the recovered span covers exactly the phone.
         let r = detect_l1("请拨打 13800138000\u{34f}2024", &s(&["zh"]), &[]).unwrap();
         let spans = phone_spans(&r);
-        assert_eq!(spans.len(), 1, "fused number must be recovered via a boundary reading");
+        assert_eq!(
+            spans.len(),
+            1,
+            "fused number must be recovered via a boundary reading"
+        );
         // The span is the 11 phone digits (original idx 4..15), NOT the trailing 2024.
         assert_eq!(spans[0], (4, 15));
     }
@@ -1374,7 +1453,11 @@ mod tests {
         // base (both unfolded → run breaks at ⑧) nor the fold-all (both folded → a
         // 12-digit run) detects it; only the keep-variant that holds ¹ and folds ⑧.
         let r = detect_l1("13\u{2467}00138000\u{b9}", &s(&["zh"]), &[]).unwrap();
-        assert_eq!(phone_spans(&r).len(), 1, "mixed run needs the ¹-keep / ⑧-fold variant");
+        assert_eq!(
+            phone_spans(&r).len(),
+            1,
+            "mixed run needs the ¹-keep / ⑧-fold variant"
+        );
     }
 
     #[test]
@@ -1400,7 +1483,11 @@ mod tests {
         let r = detect_l1(&text, &s(&["zh"]), &[]).unwrap();
         let elapsed = t0.elapsed();
         // Every phone recovered via the keep-boundary reading.
-        assert_eq!(phone_spans(&r).len(), N, "all fused phones must be recovered");
+        assert_eq!(
+            phone_spans(&r).len(),
+            N,
+            "all fused phones must be recovered"
+        );
         // Loose ceiling: an O(N²) union blows far past this; a linear one is well under.
         // (Guards the complexity class, not a precise budget.)
         assert!(
@@ -1424,7 +1511,14 @@ mod tests {
     /// Compare two results field-by-field on the observable entity tuples.
     fn same_entities(a: &DetectL1Result, b: &DetectL1Result) {
         let tup = |e: &PatternMatch| {
-            (e.text.clone(), e.type_.clone(), e.start, e.end, e.confidence, e.layer)
+            (
+                e.text.clone(),
+                e.type_.clone(),
+                e.start,
+                e.end,
+                e.confidence,
+                e.layer,
+            )
         };
         let flat = |r: &DetectL1Result| {
             let mut v: Vec<_> = r.layer1_and_person().iter().map(tup).collect();
@@ -1445,8 +1539,7 @@ mod tests {
         let text = "我叫张伟，电话13800138000，身份证110101199003078888。";
         let none = detect_l1(text, &s(&["zh"]), &[]).unwrap();
         let flag = CancelFlag::new();
-        let with_flag =
-            detect_l1_cancellable(text, &s(&["zh"]), &[], Some(&flag)).unwrap();
+        let with_flag = detect_l1_cancellable(text, &s(&["zh"]), &[], Some(&flag)).unwrap();
         same_entities(&none, &with_flag);
     }
 
@@ -1457,12 +1550,7 @@ mod tests {
         // never an Ok carrying the phone/person.
         let flag = CancelFlag::new();
         flag.cancel();
-        let out = detect_l1_cancellable(
-            "我叫张伟，电话13800138000",
-            &s(&["zh"]),
-            &[],
-            Some(&flag),
-        );
+        let out = detect_l1_cancellable("我叫张伟，电话13800138000", &s(&["zh"]), &[], Some(&flag));
         assert!(matches!(out, Err(DetectError::Aborted)));
     }
 
@@ -1616,15 +1704,16 @@ mod redact_l1_tests {
             None,
         )
         .unwrap();
-        let mut key: Vec<(String, String)> =
-            r.key.into_iter().collect();
+        let mut key: Vec<(String, String)> = r.key.into_iter().collect();
         key.sort();
         (r.redacted, key)
     }
 
     fn kv(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
-        let mut v: Vec<(String, String)> =
-            pairs.iter().map(|(k, val)| (k.to_string(), val.to_string())).collect();
+        let mut v: Vec<(String, String)> = pairs
+            .iter()
+            .map(|(k, val)| (k.to_string(), val.to_string()))
+            .collect();
         v.sort();
         v
     }
@@ -1633,14 +1722,28 @@ mod redact_l1_tests {
     #[test]
     fn golden_zh_mask() {
         let mut info = HashMap::new();
-        info.insert("phone".into(), ti("mask", "mask", "PHON", None, None, None, "[phone]"));
-        info.insert("bank_card".into(), ti("mask", "mask", "BANK", None, None, None, "[bank_card]"));
-        let (redacted, key) =
-            run("电话13812345678 银行卡6217000000000000", &["zh"], &[], info, &[]);
+        info.insert(
+            "phone".into(),
+            ti("mask", "mask", "PHON", None, None, None, "[phone]"),
+        );
+        info.insert(
+            "bank_card".into(),
+            ti("mask", "mask", "BANK", None, None, None, "[bank_card]"),
+        );
+        let (redacted, key) = run(
+            "电话13812345678 银行卡6217000000000000",
+            &["zh"],
+            &[],
+            info,
+            &[],
+        );
         assert_eq!(redacted, "电话138****5678 银行卡621700******0000");
         assert_eq!(
             key,
-            kv(&[("138****5678", "13812345678"), ("621700******0000", "6217000000000000")])
+            kv(&[
+                ("138****5678", "13812345678"),
+                ("621700******0000", "6217000000000000")
+            ])
         );
     }
 
@@ -1655,7 +1758,10 @@ mod redact_l1_tests {
             "self_reference".into(),
             ti("keep", "keep", "S", None, None, None, "[self_reference]"),
         );
-        info.insert("phone".into(), ti("mask", "mask", "PHON", None, None, None, "[phone]"));
+        info.insert(
+            "phone".into(),
+            ti("mask", "mask", "PHON", None, None, None, "[phone]"),
+        );
         let (redacted, key) = run("我妈说她13812345678", &["zh"], &[], info, &["我妈"]);
         assert_eq!(redacted, "我妈说她138****5678");
         assert_eq!(key, kv(&[("138****5678", "13812345678")]));
@@ -1667,8 +1773,13 @@ mod redact_l1_tests {
     fn golden_intent_instruction_zh_empty() {
         // No entities survive the tier filter (instruction tier 3 drops the
         // pronoun self-ref, no other PII). type_info is empty, like Python.
-        let (redacted, key) =
-            run("帮我查一下张三的电话号码", &["zh"], &[], HashMap::new(), &[]);
+        let (redacted, key) = run(
+            "帮我查一下张三的电话号码",
+            &["zh"],
+            &[],
+            HashMap::new(),
+            &[],
+        );
         assert_eq!(redacted, "帮我查一下张三的电话号码");
         assert!(key.is_empty());
     }
@@ -1694,8 +1805,7 @@ mod redact_l1_tests {
             "person".into(),
             ti("name_mask", "pseudonym", "P", None, None, None, "[person]"),
         );
-        let (redacted, key) =
-            run("张三和欧阳明", &["zh"], &["张三", "欧阳明"], info, &[]);
+        let (redacted, key) = run("张三和欧阳明", &["zh"], &["张三", "欧阳明"], info, &[]);
         assert_eq!(redacted, "张*和欧**");
         assert_eq!(key, kv(&[("张*", "张三"), ("欧**", "欧阳明")]));
     }
@@ -1707,15 +1817,39 @@ mod redact_l1_tests {
         let mut info = HashMap::new();
         info.insert(
             "person".into(),
-            ti("realistic", "pseudonym", "P", Some("fake_person_reserved"), None, None, "[person]"),
+            ti(
+                "realistic",
+                "pseudonym",
+                "P",
+                Some("fake_person_reserved"),
+                None,
+                None,
+                "[person]",
+            ),
         );
         info.insert(
             "phone".into(),
-            ti("realistic", "mask", "PHON", Some("fake_phone_reserved"), None, None, "[phone]"),
+            ti(
+                "realistic",
+                "mask",
+                "PHON",
+                Some("fake_phone_reserved"),
+                None,
+                None,
+                "[phone]",
+            ),
         );
         info.insert(
             "id_number".into(),
-            ti("realistic", "remove", "ID", Some("fake_id_number_reserved"), None, None, "[id_number]"),
+            ti(
+                "realistic",
+                "remove",
+                "ID",
+                Some("fake_id_number_reserved"),
+                None,
+                None,
+                "[id_number]",
+            ),
         );
         let (redacted, key) = run(
             "张三的电话13812345678，身份证110101199003074610",
@@ -1743,15 +1877,39 @@ mod redact_l1_tests {
         let mut info = HashMap::new();
         info.insert(
             "person".into(),
-            ti("realistic", "pseudonym", "P", Some("fake_person_en_reserved"), None, None, "[person]"),
+            ti(
+                "realistic",
+                "pseudonym",
+                "P",
+                Some("fake_person_en_reserved"),
+                None,
+                None,
+                "[person]",
+            ),
         );
         info.insert(
             "ssn".into(),
-            ti("realistic", "remove", "SSN", Some("fake_ssn_en_reserved"), None, None, "[ssn]"),
+            ti(
+                "realistic",
+                "remove",
+                "SSN",
+                Some("fake_ssn_en_reserved"),
+                None,
+                None,
+                "[ssn]",
+            ),
         );
         info.insert(
             "credit_card".into(),
-            ti("realistic", "mask", "CRED", Some("fake_credit_card_en_reserved"), None, None, "[credit_card]"),
+            ti(
+                "realistic",
+                "mask",
+                "CRED",
+                Some("fake_credit_card_en_reserved"),
+                None,
+                None,
+                "[credit_card]",
+            ),
         );
         let (redacted, key) = run(
             "John Smith SSN 123-45-6789 card 4111111111111111",
@@ -1760,7 +1918,10 @@ mod redact_l1_tests {
             info,
             &[],
         );
-        assert_eq!(redacted, "Richard Roe SSN 999-47-9373 card 9999996421710008");
+        assert_eq!(
+            redacted,
+            "Richard Roe SSN 999-47-9373 card 9999996421710008"
+        );
         assert_eq!(
             key,
             kv(&[
@@ -1777,8 +1938,14 @@ mod redact_l1_tests {
     #[test]
     fn type_filter_keep_only_listed() {
         let mut info = HashMap::new();
-        info.insert("phone".into(), ti("mask", "mask", "PHON", None, None, None, "[phone]"));
-        info.insert("bank_card".into(), ti("mask", "mask", "BANK", None, None, None, "[bank_card]"));
+        info.insert(
+            "phone".into(),
+            ti("mask", "mask", "PHON", None, None, None, "[phone]"),
+        );
+        info.insert(
+            "bank_card".into(),
+            ti("mask", "mask", "BANK", None, None, None, "[bank_card]"),
+        );
         let wl: HashSet<String> = HashSet::new();
         let keep: HashSet<String> = ["bank_card"].iter().map(|x| x.to_string()).collect();
         let lang_v = s(&["zh"]);
@@ -1803,7 +1970,10 @@ mod redact_l1_tests {
         .unwrap();
         // phone left intact, only bank_card masked.
         assert_eq!(r.redacted, "电话13812345678 银行卡621700******0000");
-        assert_eq!(r.key.get("621700******0000"), Some(&"6217000000000000".to_string()));
+        assert_eq!(
+            r.key.get("621700******0000"),
+            Some(&"6217000000000000".to_string())
+        );
         assert!(!r.key.values().any(|v| v == "13812345678"));
     }
 
@@ -1832,9 +2002,20 @@ mod redact_l1_tests {
         );
         info.insert(
             "self_reference".into(),
-            ti("remove", "remove", "S", None, Some("X"), None, "[self_reference]"),
+            ti(
+                "remove",
+                "remove",
+                "S",
+                None,
+                Some("X"),
+                None,
+                "[self_reference]",
+            ),
         );
-        info.insert("phone".into(), ti("mask", "mask", "PHON", None, None, None, "[phone]"));
+        info.insert(
+            "phone".into(),
+            ti("mask", "mask", "PHON", None, None, None, "[phone]"),
+        );
         let (redacted, _key) = run("John Smith am I, phone 4155551234", &["en"], &[], info, &[]);
         // en gate fires → forward verb rule rewrites "P-7 am" to "P-7 is".
         assert_eq!(redacted, "P-7 is X, phone 415***1234");
@@ -1845,8 +2026,14 @@ mod redact_l1_tests {
     #[test]
     fn type_filter_exclude_listed() {
         let mut info = HashMap::new();
-        info.insert("phone".into(), ti("mask", "mask", "PHON", None, None, None, "[phone]"));
-        info.insert("bank_card".into(), ti("mask", "mask", "BANK", None, None, None, "[bank_card]"));
+        info.insert(
+            "phone".into(),
+            ti("mask", "mask", "PHON", None, None, None, "[phone]"),
+        );
+        info.insert(
+            "bank_card".into(),
+            ti("mask", "mask", "BANK", None, None, None, "[bank_card]"),
+        );
         let wl: HashSet<String> = HashSet::new();
         let drop: HashSet<String> = ["phone"].iter().map(|x| x.to_string()).collect();
         let lang_v = s(&["zh"]);
@@ -1889,7 +2076,15 @@ mod redact_l1_tests {
         let mut info = HashMap::new();
         info.insert(
             "location".into(),
-            ti("category", "category", "LOC", None, None, None, "[location]"),
+            ti(
+                "category",
+                "category",
+                "LOC",
+                None,
+                None,
+                None,
+                "[location]",
+            ),
         );
         let wl: HashSet<String> = HashSet::new();
         let keep: HashSet<String> = ["location"].iter().map(|x| x.to_string()).collect();
@@ -1930,7 +2125,15 @@ mod redact_l1_tests {
         let mut info = HashMap::new();
         info.insert(
             "location".into(),
-            ti("category", "category", "LOC", None, None, None, "[location]"),
+            ti(
+                "category",
+                "category",
+                "LOC",
+                None,
+                None,
+                None,
+                "[location]",
+            ),
         );
         let wl: HashSet<String> = HashSet::new();
         let drop: HashSet<String> = ["address"].iter().map(|x| x.to_string()).collect();
@@ -2007,7 +2210,10 @@ mod person_normalized_offset_tests {
         // The entity text is the ORIGINAL (fullwidth-Ｊ) slice, NOT the folded one.
         assert_eq!(p.text, "\u{FF2A}ohn Smith");
         assert_eq!(p.text, orig_slice(text, p.start, p.end));
-        assert!(p.text.contains('\u{FF2A}'), "must keep the original fullwidth J");
+        assert!(
+            p.text.contains('\u{FF2A}'),
+            "must keep the original fullwidth J"
+        );
     }
 
     #[test]
@@ -2037,7 +2243,10 @@ mod person_normalized_offset_tests {
         assert_eq!((p.start, p.end), (6, 16));
         assert_eq!(p.text, "John \u{0405}mith");
         assert_eq!(p.text, orig_slice(text, p.start, p.end));
-        assert!(p.text.contains('\u{0405}'), "must keep the original Cyrillic S");
+        assert!(
+            p.text.contains('\u{0405}'),
+            "must keep the original Cyrillic S"
+        );
     }
 
     #[test]

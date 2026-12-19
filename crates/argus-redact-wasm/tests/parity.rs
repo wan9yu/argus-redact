@@ -72,7 +72,9 @@ struct EntityCfg {
 
 impl EntityCfg {
     fn strat(s: &str) -> Self {
-        EntityCfg { strategy: Some(s.to_string()) }
+        EntityCfg {
+            strategy: Some(s.to_string()),
+        }
     }
 }
 
@@ -345,5 +347,8 @@ fn redact_result_carries_signals() {
     );
     // No keep-strategy entity appears in this input, so keep_downgraded pins to
     // false — this also proves the field round-trips through JsValue at all.
-    assert!(!out.keep_downgraded, "no keep-strategy entity in this input");
+    assert!(
+        !out.keep_downgraded,
+        "no keep-strategy entity in this input"
+    );
 }

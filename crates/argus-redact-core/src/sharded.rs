@@ -325,7 +325,11 @@ mod tests {
             match re.find_from_pos(text, pos) {
                 Ok(Some(m)) => {
                     out.push((m.start(), m.end()));
-                    pos = if m.end() > m.start() { m.end() } else { m.start() + 1 };
+                    pos = if m.end() > m.start() {
+                        m.end()
+                    } else {
+                        m.start() + 1
+                    };
                 }
                 _ => break,
             }
@@ -358,7 +362,9 @@ mod tests {
         // "P-1" and "P-10" land in DIFFERENT shards (2 keys, shard size 1 would
         // be needed to force that generically, so instead pad the set until the
         // two provably split). The merge must still prefer the longer.
-        let mut keys: Vec<String> = (0..MAX_KEYS_PER_SHARD + 5).map(|i| format!("K{i:09}")).collect();
+        let mut keys: Vec<String> = (0..MAX_KEYS_PER_SHARD + 5)
+            .map(|i| format!("K{i:09}"))
+            .collect();
         keys.push("P-1".to_string());
         keys.push("P-10".to_string());
         let m = ShardedMatcher::new(&keys, Bound::None).unwrap();
@@ -386,8 +392,9 @@ mod tests {
         // short competitor "a" (length 1, a strict prefix of "abbbb") is then
         // the very next key in sorted order, landing as the FIRST key of shard
         // 1 — a different shard from "abbbb".
-        let mut keys: Vec<String> =
-            (0..MAX_KEYS_PER_SHARD - 1).map(|i| format!("Q{i:09}")).collect();
+        let mut keys: Vec<String> = (0..MAX_KEYS_PER_SHARD - 1)
+            .map(|i| format!("Q{i:09}"))
+            .collect();
         keys.push("abbbb".to_string());
         keys.push("a".to_string());
         assert_eq!(keys.len(), MAX_KEYS_PER_SHARD + 1);
@@ -407,7 +414,9 @@ mod tests {
     fn leftmost_match_wins_across_shards() {
         // A later shard holding an EARLIER match must win over an earlier
         // shard's later match.
-        let mut keys: Vec<String> = (0..MAX_KEYS_PER_SHARD).map(|i| format!("Z{i:09}")).collect();
+        let mut keys: Vec<String> = (0..MAX_KEYS_PER_SHARD)
+            .map(|i| format!("Z{i:09}"))
+            .collect();
         keys.push("bbbb".to_string()); // long → sorts into the first shard
         keys.push("a".to_string()); // short → sorts last
         let m = ShardedMatcher::new(&keys, Bound::None).unwrap();
@@ -418,7 +427,9 @@ mod tests {
 
     #[test]
     fn every_shard_respects_the_bound() {
-        let keys: Vec<String> = (0..(MAX_KEYS_PER_SHARD * 3 + 1)).map(|i| format!("P-{i}")).collect();
+        let keys: Vec<String> = (0..(MAX_KEYS_PER_SHARD * 3 + 1))
+            .map(|i| format!("P-{i}"))
+            .collect();
         let m = ShardedMatcher::new(&keys, Bound::Digit).unwrap();
         assert_eq!(m.shard_count(), keys.len().div_ceil(MAX_KEYS_PER_SHARD));
     }
@@ -432,13 +443,18 @@ mod tests {
 
     #[test]
     fn digit_bound_still_fences_numeric_keys_after_sharding() {
-        let mut keys: Vec<String> = (0..MAX_KEYS_PER_SHARD).map(|i| format!("Q{i:09}")).collect();
+        let mut keys: Vec<String> = (0..MAX_KEYS_PER_SHARD)
+            .map(|i| format!("Q{i:09}"))
+            .collect();
         keys.push("19999123456".to_string());
         let m = ShardedMatcher::new(&keys, Bound::Digit).unwrap();
         assert!(m.shard_count() > 1);
         // Inside a longer digit run the numeric key must NOT match.
         assert_eq!(m.find_iter("199991234560").count(), 0);
-        assert_eq!(m.find_iter("call 19999123456 now").collect::<Vec<_>>(), vec![(5, 16)]);
+        assert_eq!(
+            m.find_iter("call 19999123456 now").collect::<Vec<_>>(),
+            vec![(5, 16)]
+        );
     }
 
     // ── differential oracle: the find_from_pos-driven loop ──────────────────
@@ -477,18 +493,54 @@ mod tests {
             text: &'static str,
         }
         let cases = [
-            Case { keys: &["P-1"], text: "" },                     // empty text
-            Case { keys: &[], text: "P-1 here" },                  // empty key set
-            Case { keys: &["P-1"], text: "P-1" },                  // whole text is the key
-            Case { keys: &["P-1"], text: "P-1 tail" },             // match at start
-            Case { keys: &["P-1"], text: "head P-1" },             // match at end
-            Case { keys: &["P-1", "P-2"], text: "P-1P-2" },        // adjacent matches
-            Case { keys: &["P-1", "P-10"], text: "P-10 and P-1" }, // longest-first prefix
-            Case { keys: &["P-1", "P-10"], text: "P-1 and P-10" }, // reversed occurrence order
-            Case { keys: &["a", "abbbb"], text: "abbbb a ab" },    // prefix competition
-            Case { keys: &["19999123456"], text: "199991234560 19999123456" }, // digit bound
-            Case { keys: &["P-1"], text: "nothing matches here" }, // no match at all
-            Case { keys: &["张三", "李明"], text: "张三和李明张三" }, // CJK, repeated
+            Case {
+                keys: &["P-1"],
+                text: "",
+            }, // empty text
+            Case {
+                keys: &[],
+                text: "P-1 here",
+            }, // empty key set
+            Case {
+                keys: &["P-1"],
+                text: "P-1",
+            }, // whole text is the key
+            Case {
+                keys: &["P-1"],
+                text: "P-1 tail",
+            }, // match at start
+            Case {
+                keys: &["P-1"],
+                text: "head P-1",
+            }, // match at end
+            Case {
+                keys: &["P-1", "P-2"],
+                text: "P-1P-2",
+            }, // adjacent matches
+            Case {
+                keys: &["P-1", "P-10"],
+                text: "P-10 and P-1",
+            }, // longest-first prefix
+            Case {
+                keys: &["P-1", "P-10"],
+                text: "P-1 and P-10",
+            }, // reversed occurrence order
+            Case {
+                keys: &["a", "abbbb"],
+                text: "abbbb a ab",
+            }, // prefix competition
+            Case {
+                keys: &["19999123456"],
+                text: "199991234560 19999123456",
+            }, // digit bound
+            Case {
+                keys: &["P-1"],
+                text: "nothing matches here",
+            }, // no match at all
+            Case {
+                keys: &["张三", "李明"],
+                text: "张三和李明张三",
+            }, // CJK, repeated
         ];
         for bound in [Bound::None, Bound::Digit, Bound::PseudonymToken] {
             for c in &cases {
@@ -512,18 +564,22 @@ mod tests {
         // bound (compiling a >MAX_KEYS_PER_SHARD alternation thousands of times
         // would dominate the run); the randomness lives in the TEXT, which is
         // what actually drives the per-shard cursor advance / re-scan decisions.
-        let keys: Vec<String> =
-            (0..(MAX_KEYS_PER_SHARD * 2 + 25)).map(|i| format!("P-{i}")).collect();
+        let keys: Vec<String> = (0..(MAX_KEYS_PER_SHARD * 2 + 25))
+            .map(|i| format!("P-{i}"))
+            .collect();
         // Short tokens whose concatenations frequently form whole keys, partial
         // keys, and digit-run neighbours — matches, misses, ties and boundary
         // rejections all in one stream.
-        let alphabet =
-            ["P", "-", "0", "1", "2", "5", "9", "a", " ", "P-", "P-1", "P-12", "张", "P-10"];
+        let alphabet = [
+            "P", "-", "0", "1", "2", "5", "9", "a", " ", "P-", "P-1", "P-12", "张", "P-10",
+        ];
 
         // 64-bit LCG (deterministic; fixed seed) — no external rng dependency.
         let mut state: u64 = 0x9E37_79B9_7F4A_7C15;
         let mut next_u32 = || -> u32 {
-            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (state >> 33) as u32
         };
 
@@ -562,23 +618,33 @@ mod tests {
         // trailing 'z' the `(a+)+z` branch backtracks catastrophically and blows
         // the tiny budget — a real Err, reached fast (the limit stops it long
         // before the 2^n exploration would).
-        let boom = RegexBuilder::new(r"M|(a+)+z").backtrack_limit(1000).build().unwrap();
+        let boom = RegexBuilder::new(r"M|(a+)+z")
+            .backtrack_limit(1000)
+            .build()
+            .unwrap();
 
         // Case 1 — NON-EMPTY prefix, then error-stop. Both shards match "M" at 0
         // cheaply, the merge emits (0,1) and advances to pos 1; RE-SCANNING the
         // boom shard from pos 1 enters the "a"-run and errors. The consumed-then-
         // rescanned shard is the interesting path: the merge must both emit the
         // (0,1) prefix AND stop at pos 1, identically to the oracle.
-        let m = ShardedMatcher { shards: vec![cheap.clone(), boom.clone()] };
+        let m = ShardedMatcher {
+            shards: vec![cheap.clone(), boom.clone()],
+        };
         let text = format!("M{}", "a".repeat(40)); // 40 a's, no 'z'
         assert_eq!(m.find_iter(&text).collect::<Vec<_>>(), vec![(0, 1)]);
         assert_eq!(find_from_pos_driven(&m, &text), vec![(0, 1)]);
-        assert_eq!(m.find_iter(&text).collect::<Vec<_>>(), find_from_pos_driven(&m, &text));
+        assert_eq!(
+            m.find_iter(&text).collect::<Vec<_>>(),
+            find_from_pos_driven(&m, &text)
+        );
 
         // Case 2 — error on the FIRST scan (empty prefix). No "M", so the boom
         // shard errors at pos 0; both loop forms stop immediately, emitting
         // nothing.
-        let m = ShardedMatcher { shards: vec![cheap, boom] };
+        let m = ShardedMatcher {
+            shards: vec![cheap, boom],
+        };
         let text = "a".repeat(40);
         let empty: Vec<(usize, usize)> = Vec::new();
         assert_eq!(m.find_iter(&text).collect::<Vec<_>>(), empty);

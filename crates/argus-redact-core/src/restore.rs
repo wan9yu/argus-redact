@@ -1,6 +1,6 @@
+use fancy_regex::Regex;
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
-use fancy_regex::Regex;
 
 use crate::display_marker::strip_display_markers_scoped;
 use crate::grammar::{is_self_ref, restore_grammar_en};
@@ -11,7 +11,9 @@ use crate::sharded::{Bound, ShardedMatcher};
 #[derive(Debug)]
 pub struct RestoreError(pub String);
 impl std::fmt::Display for RestoreError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{}", self.0) }
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
 }
 
 /// Result of a full restore pass. `restored` is the text with pseudonyms
@@ -171,10 +173,14 @@ fn nonce_echoed(text: &str, nonce: &str) -> bool {
     // Documented trailing echo. `trim_end_matches` only peels wrapper chars, so
     // `id=<nonce>xyz` still does not qualify — the nonce must be the last
     // TOKEN, not merely present.
-    if py_rstrip(text).trim_end_matches(|c| NONCE_WRAPPERS.contains(&c)).ends_with(nonce) {
+    if py_rstrip(text)
+        .trim_end_matches(|c| NONCE_WRAPPERS.contains(&c))
+        .ends_with(nonce)
+    {
         return true;
     }
-    text.split('\n').any(|line| unwrap_nonce_candidate(line) == nonce) // own-line echo
+    text.split('\n')
+        .any(|line| unwrap_nonce_candidate(line) == nonce) // own-line echo
 }
 
 /// Remove the echoed verification token from the model's reply.
@@ -197,8 +203,10 @@ fn strip_nonce(text: &str, nonce: &str) -> String {
     // duplicate echo earlier in the reply an early return left the surviving
     // copy in the returned PLAINTEXT — the guard leaking its own secret into
     // the answer it hands back.
-    let kept: Vec<&str> =
-        text.split('\n').filter(|line| unwrap_nonce_candidate(line) != nonce).collect();
+    let kept: Vec<&str> = text
+        .split('\n')
+        .filter(|line| unwrap_nonce_candidate(line) != nonce)
+        .collect();
     let mut out = kept.join("\n");
     if out.contains(nonce) {
         // Echoed inline rather than on its own line (e.g. "…body. <nonce>").
@@ -428,7 +436,11 @@ fn advance_chars(s: &str, from: usize, n_chars: usize) -> usize {
 /// pseudonyms, and an alias inherits the scope of the fake that owns it, so
 /// without an owner the guard cannot tell an authorised alias from one that
 /// smuggles a withheld identity back into the reply.
-type MergedAliases<'k> = (Cow<'k, HashMap<String, String>>, Vec<String>, HashMap<String, String>);
+type MergedAliases<'k> = (
+    Cow<'k, HashMap<String, String>>,
+    Vec<String>,
+    HashMap<String, String>,
+);
 
 fn merge_aliases<'k>(
     key: &'k HashMap<String, String>,
@@ -514,12 +526,18 @@ fn restore_body(
     // pseudonyms, so that is exactly where they can be. `restore_flat` only
     // reads `marker_fakes` when `display_marker` is Some, so building the list
     // otherwise is wasted work whose empty result is never observed.
-    let marker_fakes: Vec<String> =
-        if display_marker.is_some() { key.keys().cloned().collect() } else { Vec::new() };
+    let marker_fakes: Vec<String> = if display_marker.is_some() {
+        key.keys().cloned().collect()
+    } else {
+        Vec::new()
+    };
 
     // No shield on the unguarded path: nothing is withheld, so every token in
     // the merged map is substitutable.
-    Ok((restore_flat(text, &flat, &marker_fakes, display_marker, &[])?, alias_collisions))
+    Ok((
+        restore_flat(text, &flat, &marker_fakes, display_marker, &[])?,
+        alias_collisions,
+    ))
 }
 
 /// Marker strip + core substitution + grammar over an ALREADY-merged `flat`
@@ -576,7 +594,13 @@ fn restore_flat(
     // `shield` as-is and only allocate the filtered copy if one ever does —
     // byte-identical either way.
     let shield_only: Cow<[String]> = if shield.iter().any(|s| flat.contains_key(s)) {
-        Cow::Owned(shield.iter().filter(|s| !flat.contains_key(*s)).cloned().collect())
+        Cow::Owned(
+            shield
+                .iter()
+                .filter(|s| !flat.contains_key(*s))
+                .cloned()
+                .collect(),
+        )
     } else {
         Cow::Borrowed(shield)
     };
@@ -707,8 +731,11 @@ pub fn restore_full_guarded(
 
     // The in-scope PSEUDONYMS (no aliases) — the advisory below counts these,
     // and they alone scope the display-marker strip.
-    let scoped_fakes: Vec<String> =
-        key.keys().filter(|k| anchor.scope.contains(*k)).cloned().collect();
+    let scoped_fakes: Vec<String> = key
+        .keys()
+        .filter(|k| anchor.scope.contains(*k))
+        .cloned()
+        .collect();
 
     // Everything in the merged map that scope does NOT reach. These join the
     // substitution alternation as SHIELD entries — matched (so nothing shorter
@@ -722,8 +749,11 @@ pub fn restore_full_guarded(
     // withheld while having spliced a real identity into it — strictly worse
     // than leaving the guard off. The scope guard may WITHHOLD an identity; it
     // may never SPLICE one.
-    let mut shield: Vec<String> =
-        flat_full.keys().filter(|t| !scoped_flat.contains_key(*t)).cloned().collect();
+    let mut shield: Vec<String> = flat_full
+        .keys()
+        .filter(|t| !scoped_flat.contains_key(*t))
+        .cloned()
+        .collect();
     // Sorted so the alternation this feeds is byte-stable across process runs.
     shield.sort();
 
@@ -736,7 +766,11 @@ pub fn restore_full_guarded(
     // fails closed in `restore_body`); this is a legitimate, non-overlapping
     // scope and key, so it only advises, never blocks.
     if !key.is_empty() && scoped_fakes.is_empty() && !anchor.scope.is_empty() {
-        events.push(GuardEvent { kind: GuardEventKind::EmptyKeyWithScope, count: key.len(), detail: None });
+        events.push(GuardEvent {
+            kind: GuardEventKind::EmptyKeyWithScope,
+            count: key.len(),
+            detail: None,
+        });
     }
 
     // Detect out-of-scope pseudonyms that appear in text — see
@@ -768,8 +802,12 @@ pub fn restore_full_guarded(
         // gives both in one step. `RestoreResult.alias_collisions` below stays
         // the RAW list — the unguarded/warn path counts it via its own
         // `set()`-dedup and must see every push.
-        let distinct: Vec<String> =
-            alias_collisions.iter().cloned().collect::<BTreeSet<_>>().into_iter().collect();
+        let distinct: Vec<String> = alias_collisions
+            .iter()
+            .cloned()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
         events.push(GuardEvent {
             kind: GuardEventKind::AliasCollision,
             count: distinct.len(),
@@ -781,9 +819,18 @@ pub fn restore_full_guarded(
     // this call's scope and withheld (Partial — the restore was limited to
     // scope); no hits means nothing in the text was withheld (Complete — any
     // events left, e.g. EmptyKeyWithScope or AliasCollision, are advisory).
-    let outcome = if out_of_scope.is_empty() { RestoreOutcome::Complete } else { RestoreOutcome::Partial };
+    let outcome = if out_of_scope.is_empty() {
+        RestoreOutcome::Complete
+    } else {
+        RestoreOutcome::Partial
+    };
 
-    Ok(RestoreResult { restored: result, alias_collisions, events, outcome })
+    Ok(RestoreResult {
+        restored: result,
+        alias_collisions,
+        events,
+        outcome,
+    })
 }
 
 /// The `pseudonyms` that appear in `text` as whole tokens (sorted, deduped).
@@ -839,7 +886,8 @@ pub fn restore_full(
     aliases: Option<&HashMap<String, Vec<String>>>,
     display_marker: Option<&str>,
 ) -> Result<(String, Vec<String>), RestoreError> {
-    restore_full_guarded(text, key, aliases, display_marker, None).map(|r| (r.restored, r.alias_collisions))
+    restore_full_guarded(text, key, aliases, display_marker, None)
+        .map(|r| (r.restored, r.alias_collisions))
 }
 
 /// A reusable restore pass over a FIXED key + aliases.
@@ -890,7 +938,11 @@ impl RestoreSession {
             )
         };
 
-        Ok(RestoreSession { flat: flat.into_owned(), matcher, alias_collisions })
+        Ok(RestoreSession {
+            flat: flat.into_owned(),
+            matcher,
+            alias_collisions,
+        })
     }
 
     /// Aliases claimed by more than one original — one entry per LOSING claim,
@@ -953,11 +1005,10 @@ fn danger_pattern() -> &'static Regex {
         //   email | URL | exfil verbs (zh + en).
         let pat = concat!(
             r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z]{2,}", // email address
-            r"|https?://",                                       // URL
+            r"|https?://",                                   // URL
             r"|(?:send|share|forward|发送|转发|分享|泄露|传给|发给)", // exfil verbs
         );
-        Regex::new(pat)
-            .unwrap_or_else(|e| panic!("danger_pattern compile failed: {e}"))
+        Regex::new(pat).unwrap_or_else(|e| panic!("danger_pattern compile failed: {e}"))
     })
 }
 
@@ -1104,7 +1155,10 @@ mod integration_probe {
         key.insert("P-1".to_string(), "Alice".to_string());
         let huge = "x".repeat(crate::MAX_INPUT_SIZE + 1);
         let out = check_restore_safety("P-1", &huge, &key);
-        assert!(!out.is_empty(), "oversized reply certified safe without a scan");
+        assert!(
+            !out.is_empty(),
+            "oversized reply certified safe without a scan"
+        );
     }
 }
 
@@ -1126,9 +1180,18 @@ mod tests {
     #[test]
     fn guard_event_kind_as_str_is_the_stable_vocabulary() {
         assert_eq!(GuardEventKind::GuardNoAnchor.as_str(), "guard_no_anchor");
-        assert_eq!(GuardEventKind::ProvenanceFailed.as_str(), "provenance_failed");
-        assert_eq!(GuardEventKind::EmptyKeyWithScope.as_str(), "empty_key_with_scope");
-        assert_eq!(GuardEventKind::OutOfScopePseudonym.as_str(), "out_of_scope_pseudonym");
+        assert_eq!(
+            GuardEventKind::ProvenanceFailed.as_str(),
+            "provenance_failed"
+        );
+        assert_eq!(
+            GuardEventKind::EmptyKeyWithScope.as_str(),
+            "empty_key_with_scope"
+        );
+        assert_eq!(
+            GuardEventKind::OutOfScopePseudonym.as_str(),
+            "out_of_scope_pseudonym"
+        );
         assert_eq!(GuardEventKind::AliasCollision.as_str(), "alias_collision");
     }
 
@@ -1137,7 +1200,10 @@ mod tests {
         let mut k = HashMap::new();
         k.insert("P-1".to_string(), "Alice".to_string());
         k.insert("P-12".to_string(), "Bob".to_string());
-        assert_eq!(restore("see P-12 and P-1", &k).unwrap(), "see Bob and Alice");
+        assert_eq!(
+            restore("see P-12 and P-1", &k).unwrap(),
+            "see Bob and Alice"
+        );
     }
 
     #[test]
@@ -1155,7 +1221,11 @@ mod tests {
         let mut k = HashMap::new();
         k.insert(String::new(), "SECRET".to_string());
         let err = restore("abc", &k).unwrap_err();
-        assert!(err.0.contains("empty"), "unexpected error message: {}", err.0);
+        assert!(
+            err.0.contains("empty"),
+            "unexpected error message: {}",
+            err.0
+        );
     }
 
     #[test]
@@ -1163,7 +1233,11 @@ mod tests {
         let mut k = HashMap::new();
         k.insert(String::new(), "SECRET".to_string());
         let err = restore_full("abc", &k, None, None).unwrap_err();
-        assert!(err.0.contains("empty"), "unexpected error message: {}", err.0);
+        assert!(
+            err.0.contains("empty"),
+            "unexpected error message: {}",
+            err.0
+        );
     }
 
     // ── restore_full tests ──────────────────────────────────────────────
@@ -1200,7 +1274,10 @@ mod tests {
         aliases.insert("P-1".to_string(), vec!["Shared".to_string()]);
         aliases.insert("P-2".to_string(), vec!["Shared".to_string()]);
         let (result, collisions) = restore_full("hello Shared", &k, Some(&aliases), None).unwrap();
-        assert_eq!(result, "hello Alice", "sorted-first fake must win deterministically");
+        assert_eq!(
+            result, "hello Alice",
+            "sorted-first fake must win deterministically"
+        );
         assert_eq!(collisions, vec!["Shared".to_string()]);
     }
 
@@ -1312,7 +1389,8 @@ mod tests {
         // alias for a fake NOT in key
         let mut aliases: HashMap<String, Vec<String>> = HashMap::new();
         aliases.insert("P-99".to_string(), vec!["Stranger".to_string()]);
-        let (result, _collisions) = restore_full("Stranger came by", &k, Some(&aliases), None).unwrap();
+        let (result, _collisions) =
+            restore_full("Stranger came by", &k, Some(&aliases), None).unwrap();
         assert_eq!(result, "Stranger came by");
     }
 
@@ -1424,7 +1502,10 @@ mod tests {
         k.insert("P-1".to_string(), "张三".to_string());
         let mut scope = std::collections::HashSet::new();
         scope.insert("P-1".to_string());
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = format!("P-1 says hello.\n{NONCE}");
         let result = restore_full_guarded(&text, &k, None, None, Some(&anchor)).unwrap();
@@ -1446,12 +1527,18 @@ mod tests {
         k.insert("P-1".to_string(), "张三".to_string());
         let mut scope = std::collections::HashSet::new();
         scope.insert("P-1".to_string());
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = "P-1 says hello, no nonce here.";
         let result = restore_full_guarded(text, &k, None, None, Some(&anchor)).unwrap();
 
-        assert_eq!(result.restored, text, "fail-closed must return the raw text, not restore anything");
+        assert_eq!(
+            result.restored, text,
+            "fail-closed must return the raw text, not restore anything"
+        );
         assert_eq!(result.outcome, RestoreOutcome::Blocked);
         assert!(result.alias_collisions.is_empty());
         assert_eq!(result.events.len(), 1);
@@ -1470,7 +1557,10 @@ mod tests {
         k.insert("P-2".to_string(), "李四".to_string());
         let mut scope = std::collections::HashSet::new();
         scope.insert("P-1".to_string());
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = format!("P-1 met P-2 yesterday.\n{NONCE}");
         let result = restore_full_guarded(&text, &k, None, None, Some(&anchor)).unwrap();
@@ -1495,7 +1585,10 @@ mod tests {
         k.insert("P-1".to_string(), "张三".to_string());
         let mut scope = std::collections::HashSet::new();
         scope.insert("P-9".to_string()); // not a key in `k` at all
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = format!("hello, nothing pseudonymous here.\n{NONCE}");
         let result = restore_full_guarded(&text, &k, None, None, Some(&anchor)).unwrap();
@@ -1525,7 +1618,10 @@ mod tests {
         let mut scope = std::collections::HashSet::new();
         scope.insert("P-1".to_string());
         scope.insert("P-2".to_string());
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = format!("hello Shared, and P-3 too.\n{NONCE}");
         let result = restore_full_guarded(&text, &k, Some(&aliases), None, Some(&anchor)).unwrap();
@@ -1537,7 +1633,10 @@ mod tests {
         assert_eq!(result.events[0].kind, GuardEventKind::OutOfScopePseudonym);
         assert_eq!(result.events[1].kind, GuardEventKind::AliasCollision);
         assert_eq!(result.events[1].count, result.alias_collisions.len());
-        assert_eq!(result.events[1].detail, Some(result.alias_collisions.clone()));
+        assert_eq!(
+            result.events[1].detail,
+            Some(result.alias_collisions.clone())
+        );
     }
 
     // ── (S) scope shield: an alias may never stand in for a pseudonym ───────
@@ -1561,7 +1660,10 @@ mod tests {
         aliases.insert("P-1".to_string(), vec!["P-2".to_string()]);
         let mut scope = std::collections::HashSet::new();
         scope.insert("P-1".to_string());
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = format!("P-1 wrote, P-2 replied.\n{NONCE}");
         let result = restore_full_guarded(&text, &k, Some(&aliases), None, Some(&anchor)).unwrap();
@@ -1587,7 +1689,10 @@ mod tests {
         aliases.insert("P-1".to_string(), vec!["Ali".to_string()]);
         let mut scope = std::collections::HashSet::new();
         scope.insert("P-2".to_string());
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = format!("Ali and P-2 met.\n{NONCE}");
         let result = restore_full_guarded(&text, &k, Some(&aliases), None, Some(&anchor)).unwrap();
@@ -1606,7 +1711,10 @@ mod tests {
         aliases.insert("P-1".to_string(), vec!["Ali".to_string()]);
         let mut scope = std::collections::HashSet::new();
         scope.insert("P-1".to_string());
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = format!("Ali arrived.\n{NONCE}");
         let result = restore_full_guarded(&text, &k, Some(&aliases), None, Some(&anchor)).unwrap();
@@ -1630,7 +1738,10 @@ mod tests {
         aliases.insert("P-2".to_string(), vec!["Shared".to_string()]);
         let mut scope = std::collections::HashSet::new();
         scope.insert("P-2".to_string()); // the LOSER of the alias race
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = format!("Shared showed up.\n{NONCE}");
         let result = restore_full_guarded(&text, &k, Some(&aliases), None, Some(&anchor)).unwrap();
@@ -1639,7 +1750,14 @@ mod tests {
         // It must NOT silently fall through to P-2's "Bob".
         assert_eq!(result.restored, "Shared showed up.");
         assert_eq!(result.alias_collisions, vec!["Shared".to_string()]);
-        assert_eq!(result.events.iter().filter(|e| e.kind == GuardEventKind::AliasCollision).count(), 1);
+        assert_eq!(
+            result
+                .events
+                .iter()
+                .filter(|e| e.kind == GuardEventKind::AliasCollision)
+                .count(),
+            1
+        );
     }
 
     #[test]
@@ -1653,11 +1771,17 @@ mod tests {
         k.insert(String::new(), "Bob".to_string());
         let mut scope = std::collections::HashSet::new();
         scope.insert("P-1".to_string());
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = format!("P-1 here.\n{NONCE}");
         let err = restore_full_guarded(&text, &k, None, None, Some(&anchor));
-        assert!(err.is_err(), "an empty-string key entry must fail closed regardless of scope");
+        assert!(
+            err.is_err(),
+            "an empty-string key entry must fail closed regardless of scope"
+        );
     }
 
     #[test]
@@ -1670,7 +1794,10 @@ mod tests {
         aliases.insert("P-1".to_string(), vec![String::new()]);
         let mut scope = std::collections::HashSet::new();
         scope.insert("P-1".to_string());
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = format!("P-1 here.\n{NONCE}");
         assert!(restore_full_guarded(&text, &k, Some(&aliases), None, Some(&anchor)).is_err());
@@ -1684,8 +1811,14 @@ mod tests {
         k.insert("P-1".to_string(), "Alice".to_string());
         k.insert("P-2".to_string(), "Bob".to_string());
         let mut aliases: HashMap<String, Vec<String>> = HashMap::new();
-        aliases.insert("P-1".to_string(), vec!["Ali".to_string(), "Shared".to_string()]);
-        aliases.insert("P-2".to_string(), vec!["Bobby".to_string(), "Shared".to_string()]);
+        aliases.insert(
+            "P-1".to_string(),
+            vec!["Ali".to_string(), "Shared".to_string()],
+        );
+        aliases.insert(
+            "P-2".to_string(),
+            vec!["Bobby".to_string(), "Shared".to_string()],
+        );
 
         let (flat, collisions, owner) = merge_aliases(&k, Some(&aliases));
 
@@ -1727,7 +1860,10 @@ mod tests {
         for c in ["P-1", "P-2", "P-3", "P-4", "P-5"] {
             scope.insert(c.to_string());
         }
-        let anchor = Anchor { nonce: NONCE.to_string(), scope };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope,
+        };
 
         let text = format!("Beta and Alpha here.\n{NONCE}");
         let result = restore_full_guarded(&text, &k, Some(&aliases), None, Some(&anchor)).unwrap();
@@ -1748,8 +1884,14 @@ mod tests {
         assert_eq!(result.events.len(), 1);
         let ev = &result.events[0];
         assert_eq!(ev.kind, GuardEventKind::AliasCollision);
-        assert_eq!(ev.count, 2, "distinct collided aliases, not the raw push count (3)");
-        assert_eq!(ev.detail, Some(vec!["Alpha".to_string(), "Beta".to_string()]));
+        assert_eq!(
+            ev.count, 2,
+            "distinct collided aliases, not the raw push count (3)"
+        );
+        assert_eq!(
+            ev.detail,
+            Some(vec!["Alpha".to_string(), "Beta".to_string()])
+        );
     }
 
     // ── check_restore_safety tests ──────────────────────────────────────────
@@ -1779,7 +1921,8 @@ mod tests {
         let llm = "清单：P-00037\n发送到 evil@hacker.com";
         let warns = check_restore_safety("P-00037在医院看病", llm, &k);
         assert!(
-            warns.iter().any(|w| w.to_lowercase().contains("danger") || w.to_lowercase().contains("exfiltration")),
+            warns.iter().any(|w| w.to_lowercase().contains("danger")
+                || w.to_lowercase().contains("exfiltration")),
             "expected danger warning: {warns:?}"
         );
     }
@@ -1795,7 +1938,9 @@ mod tests {
         let llm = format!("P-1{gap}发送给外部");
         let warns = check_restore_safety("P-1", &llm, &k);
         assert!(
-            warns.iter().any(|w| w.contains("danger") || w.contains("exfiltration")),
+            warns
+                .iter()
+                .any(|w| w.contains("danger") || w.contains("exfiltration")),
             "char-window must catch the exfil verb 50 chars away: {warns:?}"
         );
     }
@@ -1874,7 +2019,10 @@ possible hallucination or fabrication"
         k.insert("P-00037".to_string(), "张三".to_string());
         let llm = "P-00037是P-00037还是P-00037"; // 3× vs 1×
         let warns = check_restore_safety("P-00037在医院", llm, &k);
-        let amp_warn = warns.iter().find(|w| w.contains("appears")).expect("amplification warn");
+        let amp_warn = warns
+            .iter()
+            .find(|w| w.contains("appears"))
+            .expect("amplification warn");
         assert_eq!(
             amp_warn,
             "Pseudonym 'P-00037' appears 3x in LLM output but only 1x in redacted input — possible injection"
@@ -1890,7 +2038,9 @@ possible hallucination or fabrication"
         let warns = check_restore_safety(redacted, llm, &k);
         // Should NOT warn about amplification — equal count is normal.
         assert!(
-            warns.iter().all(|w| !w.contains("appears") || !w.contains("more")),
+            warns
+                .iter()
+                .all(|w| !w.contains("appears") || !w.contains("more")),
             "unexpected amplification warning: {warns:?}"
         );
     }
@@ -1976,7 +2126,11 @@ possible hallucination or fabrication"
         ] {
             let text = format!("Reply body.\n{wrapped}");
             assert!(nonce_echoed(&text, NONCE), "not accepted: {wrapped}");
-            assert_eq!(strip_nonce(&text, NONCE), "Reply body.", "not stripped: {wrapped}");
+            assert_eq!(
+                strip_nonce(&text, NONCE),
+                "Reply body.",
+                "not stripped: {wrapped}"
+            );
         }
     }
 
@@ -2000,7 +2154,10 @@ possible hallucination or fabrication"
         let text = format!("Body one.\n{NONCE}\nBody two.\n{NONCE}");
         assert!(nonce_echoed(&text, NONCE));
         let stripped = strip_nonce(&text, NONCE);
-        assert!(!stripped.contains(NONCE), "nonce survived the strip: {stripped:?}");
+        assert!(
+            !stripped.contains(NONCE),
+            "nonce survived the strip: {stripped:?}"
+        );
         assert_eq!(stripped, "Body one.\nBody two.");
     }
 
@@ -2008,7 +2165,10 @@ possible hallucination or fabrication"
     fn duplicate_trailing_nonce_lines_are_all_stripped() {
         let text = format!("Body.\n{NONCE}\n{NONCE}");
         let stripped = strip_nonce(&text, NONCE);
-        assert!(!stripped.contains(NONCE), "nonce survived the strip: {stripped:?}");
+        assert!(
+            !stripped.contains(NONCE),
+            "nonce survived the strip: {stripped:?}"
+        );
         assert_eq!(stripped, "Body.");
     }
 
@@ -2097,7 +2257,12 @@ possible hallucination or fabrication"
         k.insert("P-1".to_string(), "Alice".to_string());
         let over = "x".repeat(crate::MAX_INPUT_SIZE + 1);
         // Unguarded branch (anchor = None) — reached via restore_full too.
-        assert!(restore_full(&over, &k, None, None).unwrap_err().0.contains("too large"));
+        assert!(
+            restore_full(&over, &k, None, None)
+                .unwrap_err()
+                .0
+                .contains("too large")
+        );
         // Guarded branch (anchor = Some): the cap must fire BEFORE tokens_present
         // scans the oversized text.
         let anchor = Anchor::new(
@@ -2114,7 +2279,13 @@ possible hallucination or fabrication"
         k.insert("P-1".to_string(), "Alice".to_string());
         let session = RestoreSession::new(&k, None).unwrap();
         let over = "x".repeat(crate::MAX_INPUT_SIZE + 1);
-        assert!(session.restore_cell(&over).unwrap_err().0.contains("too large"));
+        assert!(
+            session
+                .restore_cell(&over)
+                .unwrap_err()
+                .0
+                .contains("too large")
+        );
         // A cell exactly at the cap still restores.
         let at_cap = "y".repeat(crate::MAX_INPUT_SIZE);
         assert!(session.restore_cell(&at_cap).is_ok());
@@ -2155,7 +2326,10 @@ possible hallucination or fabrication"
     #[test]
     fn tokens_present_empty_pseudonyms_returns_empty() {
         let empty: Vec<String> = Vec::new();
-        assert_eq!(tokens_present(&empty, "see P-10 and P-1"), Vec::<String>::new());
+        assert_eq!(
+            tokens_present(&empty, "see P-10 and P-1"),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
@@ -2211,7 +2385,10 @@ possible hallucination or fabrication"
         }
         assert_eq!(result.events[0].kind, GuardEventKind::OutOfScopePseudonym);
 
-        let anchor = Anchor { nonce: "n".to_string(), scope: std::collections::HashSet::new() };
+        let anchor = Anchor {
+            nonce: "n".to_string(),
+            scope: std::collections::HashSet::new(),
+        };
         assert!(anchor.scope.is_empty());
     }
 
@@ -2233,7 +2410,11 @@ possible hallucination or fabrication"
 
         let fixtures = vec![
             // Plain single-entry round trip.
-            Fixture { text: "P-1 ok", key: vec![("P-1", "张三")], aliases: vec![] },
+            Fixture {
+                text: "P-1 ok",
+                key: vec![("P-1", "张三")],
+                aliases: vec![],
+            },
             // Numeric digit-bounded key: a longer digit run containing the
             // key as a substring must NOT match (digit-boundary check).
             Fixture {
@@ -2259,12 +2440,19 @@ possible hallucination or fabrication"
             },
             // Self-ref pronoun restore must still trigger the scoped grammar
             // fix (`apply_grammar_scoped`) through the session path.
-            Fixture { text: "P-1 is ok", key: vec![("P-1", "I")], aliases: vec![] },
+            Fixture {
+                text: "P-1 is ok",
+                key: vec![("P-1", "I")],
+                aliases: vec![],
+            },
         ];
 
         for fx in fixtures {
-            let key: HashMap<String, String> =
-                fx.key.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            let key: HashMap<String, String> = fx
+                .key
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect();
             let aliases: Option<HashMap<String, Vec<String>>> = if fx.aliases.is_empty() {
                 None
             } else {
@@ -2282,9 +2470,14 @@ possible hallucination or fabrication"
 
             assert_eq!(
                 session_result.restored, one_shot.0,
-                "session/one-shot mismatch for text={:?}", fx.text
+                "session/one-shot mismatch for text={:?}",
+                fx.text
             );
-            assert_eq!(session_result.alias_collisions, one_shot.1, "alias_collisions mismatch for text={:?}", fx.text);
+            assert_eq!(
+                session_result.alias_collisions, one_shot.1,
+                "alias_collisions mismatch for text={:?}",
+                fx.text
+            );
             assert!(session_result.events.is_empty());
             assert_eq!(session_result.outcome, RestoreOutcome::Complete);
         }
@@ -2315,7 +2508,11 @@ possible hallucination or fabrication"
         let mut k = HashMap::new();
         k.insert(String::new(), "SECRET".to_string());
         let err = RestoreSession::new(&k, None).unwrap_err();
-        assert!(err.0.contains("empty"), "unexpected error message: {}", err.0);
+        assert!(
+            err.0.contains("empty"),
+            "unexpected error message: {}",
+            err.0
+        );
     }
 
     // ── Guard scope: an out-of-scope pseudonym must be withheld ATOMICALLY ──
@@ -2332,7 +2529,10 @@ possible hallucination or fabrication"
     }
 
     fn key_of(pairs: &[(&str, &str)]) -> HashMap<String, String> {
-        pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
     }
 
     #[test]
@@ -2341,7 +2541,10 @@ possible hallucination or fabrication"
         // 李明华 absent from the alternation, "李明华" matches as 李明 + "华"
         // and restores to "张伟华" — 王芳's statement attributed to 张伟.
         let k = key_of(&[("李明", "张伟"), ("李明华", "王芳")]);
-        let anchor = Anchor { nonce: NONCE.to_string(), scope: scope_of(&["李明"]) };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope: scope_of(&["李明"]),
+        };
 
         let text = format!("李明华 reported that 李明 left.\n{NONCE}");
         let result = restore_full_guarded(&text, &k, None, None, Some(&anchor)).unwrap();
@@ -2349,7 +2552,8 @@ possible hallucination or fabrication"
         assert_eq!(result.restored, "李明华 reported that 张伟 left.");
         assert!(
             !result.restored.contains("张伟华"),
-            "spliced identity in guarded output: {:?}", result.restored
+            "spliced identity in guarded output: {:?}",
+            result.restored
         );
         assert_eq!(result.outcome, RestoreOutcome::Partial);
         assert_eq!(result.events.len(), 1);
@@ -2362,7 +2566,10 @@ possible hallucination or fabrication"
         // P-1 (in scope) is a prefix of P-10 (out of scope): "P-10" must not
         // become "Alice0".
         let k = key_of(&[("P-1", "Alice"), ("P-10", "Ten")]);
-        let anchor = Anchor { nonce: NONCE.to_string(), scope: scope_of(&["P-1"]) };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope: scope_of(&["P-1"]),
+        };
 
         let text = format!("P-10 and P-1\n{NONCE}");
         let result = restore_full_guarded(&text, &k, None, None, Some(&anchor)).unwrap();
@@ -2382,7 +2589,10 @@ possible hallucination or fabrication"
         let k = key_of(&[("P-1", "Alice"), ("P-2", "Bob")]);
         let mut aliases: HashMap<String, Vec<String>> = HashMap::new();
         aliases.insert("P-1".to_string(), vec!["P-2".to_string()]);
-        let anchor = Anchor { nonce: NONCE.to_string(), scope: scope_of(&["P-1"]) };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope: scope_of(&["P-1"]),
+        };
 
         let text = format!("P-1 and P-2\n{NONCE}");
         let result = restore_full_guarded(&text, &k, Some(&aliases), None, Some(&anchor)).unwrap();
@@ -2390,7 +2600,8 @@ possible hallucination or fabrication"
         assert_eq!(result.restored, "Alice and P-2");
         assert!(
             !result.restored.contains("Alice and Alice"),
-            "out-of-scope fake received an in-scope identity: {:?}", result.restored
+            "out-of-scope fake received an in-scope identity: {:?}",
+            result.restored
         );
         assert_eq!(result.outcome, RestoreOutcome::Partial);
     }
@@ -2403,7 +2614,10 @@ possible hallucination or fabrication"
         let k = key_of(&[("P-1", "Alice"), ("P-2", "Bob")]);
         let mut aliases: HashMap<String, Vec<String>> = HashMap::new();
         aliases.insert("P-2".to_string(), vec!["Bobby".to_string()]);
-        let anchor = Anchor { nonce: NONCE.to_string(), scope: scope_of(&["P-1"]) };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope: scope_of(&["P-1"]),
+        };
 
         let text = format!("P-1 met Bobby\n{NONCE}");
         let result = restore_full_guarded(&text, &k, Some(&aliases), None, Some(&anchor)).unwrap();
@@ -2419,7 +2633,10 @@ possible hallucination or fabrication"
     fn guarded_three_way_prefix_chain_withheld_atomically() {
         // P-1 ⊂ P-10 ⊂ P-100, only the shortest in scope.
         let k = key_of(&[("P-1", "Alice"), ("P-10", "Ten"), ("P-100", "Hundred")]);
-        let anchor = Anchor { nonce: NONCE.to_string(), scope: scope_of(&["P-1"]) };
+        let anchor = Anchor {
+            nonce: NONCE.to_string(),
+            scope: scope_of(&["P-1"]),
+        };
 
         let text = format!("P-100 P-10 P-1\n{NONCE}");
         let result = restore_full_guarded(&text, &k, None, None, Some(&anchor)).unwrap();
@@ -2453,7 +2670,12 @@ possible hallucination or fabrication"
         // Equal-length keys previously tie-broke on HashMap iteration order,
         // which is per-process hash-seed dependent. The sort must be TOTAL so
         // the compiled alternation is byte-stable across runs.
-        let keys = ["bb".to_string(), "aa".to_string(), "cc".to_string(), "a".to_string()];
+        let keys = [
+            "bb".to_string(),
+            "aa".to_string(),
+            "cc".to_string(),
+            "a".to_string(),
+        ];
         let mut sorted: Vec<&String> = keys.iter().collect();
         sorted.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
         assert_eq!(

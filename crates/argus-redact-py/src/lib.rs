@@ -1,25 +1,25 @@
 use pyo3::prelude::*;
 
-mod types;
-mod patterns;
-mod merger;
-mod restore;
-mod pseudonym;
-mod lang_detect;
-mod normalize;
-mod grammar;
 mod display_marker;
-mod reserved_range;
-mod replace;
-mod redact_l1;
-mod streaming;
-mod risk;
-mod shake_rng;
-mod seed;
-mod masks;
 mod fakers;
-mod pools;
+mod grammar;
+mod lang_detect;
+mod masks;
+mod merger;
+mod normalize;
+mod patterns;
 mod person;
+mod pools;
+mod pseudonym;
+mod redact_l1;
+mod replace;
+mod reserved_range;
+mod restore;
+mod risk;
+mod seed;
+mod shake_rng;
+mod streaming;
+mod types;
 
 /// argus-redact Rust core — high-performance pure functions over argus-redact-core.
 #[pymodule]
@@ -43,7 +43,10 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(display_marker::mark_for_display, m)?)?;
     m.add_function(wrap_pyfunction!(display_marker::strip_display_markers, m)?)?;
     m.add_function(wrap_pyfunction!(display_marker::resolve_marker, m)?)?;
-    m.add_function(wrap_pyfunction!(reserved_range::reserved_range_patterns, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        reserved_range::reserved_range_patterns,
+        m
+    )?)?;
     m.add_function(wrap_pyfunction!(reserved_range::scan_for_pollution, m)?)?;
     m.add_function(wrap_pyfunction!(replace::replace, m)?)?;
     m.add_function(wrap_pyfunction!(replace::build_type_info, m)?)?;
@@ -59,13 +62,25 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(redact_l1::filter_self_reference, m)?)?;
     m.add_function(wrap_pyfunction!(redact_l1::restore_lost_coverage, m)?)?;
     // ── streaming carry-window engine bindings ──
-    m.add_function(wrap_pyfunction!(streaming::streaming_last_boundary_index, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        streaming::streaming_last_boundary_index,
+        m
+    )?)?;
     m.add_function(wrap_pyfunction!(streaming::streaming_restorer_split, m)?)?;
     m.add_function(wrap_pyfunction!(streaming::streaming_context_cut, m)?)?;
     m.add_function(wrap_pyfunction!(streaming::streaming_emit_possible, m)?)?;
-    m.add_function(wrap_pyfunction!(streaming::streaming_unclosed_pem_opener_start, m)?)?;
-    m.add_function(wrap_pyfunction!(streaming::streaming_unclosed_jwt_opener_start, m)?)?;
-    m.add_function(wrap_pyfunction!(streaming::streaming_effective_max_buffer, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        streaming::streaming_unclosed_pem_opener_start,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        streaming::streaming_unclosed_jwt_opener_start,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        streaming::streaming_effective_max_buffer,
+        m
+    )?)?;
     m.add_function(wrap_pyfunction!(risk::assess_risk, m)?)?;
     m.add_class::<crate::shake_rng::PyShakeRng>()?;
     m.add_function(wrap_pyfunction!(shake_rng::seed_from_value, m)?)?;
@@ -79,7 +94,10 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(fakers::builtin_faker_names, m)?)?;
     // ── pool accessors (zh) ──
     m.add_function(wrap_pyfunction!(pools::reserved_person_names_zh, m)?)?;
-    m.add_function(wrap_pyfunction!(pools::reserved_person_names_aliases_zh, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        pools::reserved_person_names_aliases_zh,
+        m
+    )?)?;
     m.add_function(wrap_pyfunction!(pools::reserved_cities_zh, m)?)?;
     m.add_function(wrap_pyfunction!(pools::reserved_addresses_zh_aliases, m)?)?;
     m.add_function(wrap_pyfunction!(pools::passport_prefixes_zh, m)?)?;
@@ -90,7 +108,10 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(pools::twarc_reserved_prefix, m)?)?;
     // ── pool accessors (en) ──
     m.add_function(wrap_pyfunction!(pools::reserved_person_names_en, m)?)?;
-    m.add_function(wrap_pyfunction!(pools::reserved_person_names_aliases_en, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        pools::reserved_person_names_aliases_en,
+        m
+    )?)?;
     m.add_function(wrap_pyfunction!(pools::reserved_addresses_en, m)?)?;
     m.add_function(wrap_pyfunction!(pools::reserved_addresses_en_aliases, m)?)?;
     // ── person-name pool accessors (zh) ──

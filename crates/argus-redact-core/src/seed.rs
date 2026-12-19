@@ -78,16 +78,14 @@ pub fn resolve_salt(salt: Option<&Salt>) -> Result<Vec<u8>, String> {
             // For negative: two's-complement 8-byte big-endian (i64::to_be_bytes).
             Ok(i.to_be_bytes().to_vec())
         }
-        None => {
-            match std::env::var("ARGUS_REDACT_PSEUDONYM_SALT") {
-                Ok(v) if !v.is_empty() => Ok(v.into_bytes()),
-                _ => Err(
-                    "realistic strategy requires explicit salt: pass `salt=<int>`, \
+        None => match std::env::var("ARGUS_REDACT_PSEUDONYM_SALT") {
+            Ok(v) if !v.is_empty() => Ok(v.into_bytes()),
+            _ => Err(
+                "realistic strategy requires explicit salt: pass `salt=<int>`, \
                      `salt=<bytes>`, or set ARGUS_REDACT_PSEUDONYM_SALT."
-                        .to_string(),
-                ),
-            }
-        }
+                    .to_string(),
+            ),
+        },
     }
 }
 

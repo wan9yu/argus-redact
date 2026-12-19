@@ -26,8 +26,8 @@
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 use sha3::{
-    digest::{ExtendableOutput, Update, XofReader},
     Shake256,
+    digest::{ExtendableOutput, Update, XofReader},
 };
 
 /// `HMAC-SHA256(salt, "{type}:{value}")` — the 32-byte master key.

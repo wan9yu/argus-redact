@@ -25,8 +25,10 @@ use std::sync::{LazyLock, OnceLock};
 use fancy_regex::Regex;
 use serde::Deserialize;
 
-use crate::shake_rng::{seed_from_value, ShakeRng};
-use crate::validators::{gb11643_check_char, hkid_check_digit, luhn_check_digit, twid_check_digit, AGE_DIGITS_RE};
+use crate::shake_rng::{ShakeRng, seed_from_value};
+use crate::validators::{
+    AGE_DIGITS_RE, gb11643_check_char, hkid_check_digit, luhn_check_digit, twid_check_digit,
+};
 
 /// Max re-roll attempts in [`generate_unique_fake`] (mirrors `_MAX_REROLL_ATTEMPTS`).
 pub const MAX_REROLL_ATTEMPTS: usize = 10;
@@ -139,7 +141,10 @@ fn ordered_aliases(
 /// Order matches `reserved_person_names` (guaranteed by construction in RON).
 pub fn reserved_person_names_aliases_zh_ordered() -> Vec<(String, Vec<String>)> {
     let data = zh_data();
-    ordered_aliases(&data.reserved_person_names, &data.reserved_person_names_aliases)
+    ordered_aliases(
+        &data.reserved_person_names,
+        &data.reserved_person_names_aliases,
+    )
 }
 
 /// Zh address aliases as an ordered `Vec<((city, district, street), aliases)>`.
@@ -164,14 +169,20 @@ pub fn plate_special_prefixes_zh() -> &'static [String] {
 /// Order matches `reserved_person_names_en`.
 pub fn reserved_person_names_aliases_en_ordered() -> Vec<(String, Vec<String>)> {
     let data = en_data();
-    ordered_aliases(&data.reserved_person_names_en, &data.reserved_person_names_en_aliases)
+    ordered_aliases(
+        &data.reserved_person_names_en,
+        &data.reserved_person_names_en_aliases,
+    )
 }
 
 /// En address aliases as an ordered `Vec<(address, aliases)>`.
 /// Order matches `reserved_addresses_en`.
 pub fn reserved_addresses_en_aliases() -> Vec<(String, Vec<String>)> {
     let data = en_data();
-    ordered_aliases(&data.reserved_addresses_en, &data.reserved_addresses_en_aliases)
+    ordered_aliases(
+        &data.reserved_addresses_en,
+        &data.reserved_addresses_en_aliases,
+    )
 }
 
 /// RFC 2606 reserved email domains pool.
@@ -245,7 +256,8 @@ pub fn fake_license_plate_reserved(_v: &str, rng: &mut ShakeRng) -> (String, Vec
 /// `randint(1, 999)`. Aliases are the en transliterations with the number prepended.
 pub fn fake_address_reserved(_v: &str, rng: &mut ShakeRng) -> (String, Vec<String>) {
     let data = zh_data();
-    let (city, district, streets) = &data.reserved_cities[rng.choice_index(data.reserved_cities.len())];
+    let (city, district, streets) =
+        &data.reserved_cities[rng.choice_index(data.reserved_cities.len())];
     let street = &streets[rng.choice_index(streets.len())];
     let num = rng.randint(1, 999);
     let fake = format!("{city}{district}{street}{num}号");
@@ -329,7 +341,8 @@ pub fn fake_credit_card_en_reserved(v: &str, rng: &mut ShakeRng) -> (String, Vec
 /// `fake_person_en_reserved` — `choice(RESERVED_PERSON_NAMES_EN)` + zh aliases.
 pub fn fake_person_en_reserved(_v: &str, rng: &mut ShakeRng) -> (String, Vec<String>) {
     let data = en_data();
-    let fake = &data.reserved_person_names_en[rng.choice_index(data.reserved_person_names_en.len())];
+    let fake =
+        &data.reserved_person_names_en[rng.choice_index(data.reserved_person_names_en.len())];
     let aliases = data
         .reserved_person_names_en_aliases
         .get(fake)
@@ -380,7 +393,10 @@ pub fn fake_ip_reserved(value: &str, rng: &mut ShakeRng) -> (String, Vec<String>
 /// `fake_mac_reserved` — `{RFC7042_MAC_PREFIX}:{randint(0, 255):02X}`.
 pub fn fake_mac_reserved(_v: &str, rng: &mut ShakeRng) -> (String, Vec<String>) {
     let last_byte = rng.randint(0, 255);
-    (format!("{}:{last_byte:02X}", shared_data().rfc7042_mac_prefix), vec![])
+    (
+        format!("{}:{last_byte:02X}", shared_data().rfc7042_mac_prefix),
+        vec![],
+    )
 }
 
 // ── numeric range-noise fakers ───────────────────────────────────────────────
@@ -496,7 +512,13 @@ fn days_in_month(year: i64, month: u32) -> u32 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        2 => if is_leap(year) { 29 } else { 28 },
+        2 => {
+            if is_leap(year) {
+                29
+            } else {
+                28
+            }
+        }
         _ => 0,
     }
 }
@@ -553,29 +575,104 @@ fn ordinal_to_ymd(mut ordinal: i64) -> (i64, u32, u32) {
 static BUILTINS: &[(&str, &str, &str, FakerFn)] = &[
     // zh (specs/zh.py)
     ("phone", "zh", "fake_phone_reserved", fake_phone_reserved),
-    ("phone_landline", "zh", "fake_phone_landline_reserved", fake_phone_landline_reserved),
-    ("id_number", "zh", "fake_id_number_reserved", fake_id_number_reserved),
+    (
+        "phone_landline",
+        "zh",
+        "fake_phone_landline_reserved",
+        fake_phone_landline_reserved,
+    ),
+    (
+        "id_number",
+        "zh",
+        "fake_id_number_reserved",
+        fake_id_number_reserved,
+    ),
     ("hk_id", "zh", "fake_hkid_reserved", fake_hkid_reserved),
     ("tw_id", "zh", "fake_twid_reserved", fake_twid_reserved),
-    ("macau_id", "zh", "fake_macau_id_reserved", fake_macau_id_reserved),
-    ("taiwan_arc", "zh", "fake_taiwan_arc_reserved", fake_taiwan_arc_reserved),
-    ("bank_card", "zh", "fake_bank_card_reserved", fake_bank_card_reserved),
-    ("passport", "zh", "fake_passport_reserved", fake_passport_reserved),
-    ("license_plate", "zh", "fake_license_plate_reserved", fake_license_plate_reserved),
-    ("address", "zh", "fake_address_reserved", fake_address_reserved),
-    ("date_of_birth", "zh", "fake_date_of_birth_noise", fake_date_of_birth_noise),
+    (
+        "macau_id",
+        "zh",
+        "fake_macau_id_reserved",
+        fake_macau_id_reserved,
+    ),
+    (
+        "taiwan_arc",
+        "zh",
+        "fake_taiwan_arc_reserved",
+        fake_taiwan_arc_reserved,
+    ),
+    (
+        "bank_card",
+        "zh",
+        "fake_bank_card_reserved",
+        fake_bank_card_reserved,
+    ),
+    (
+        "passport",
+        "zh",
+        "fake_passport_reserved",
+        fake_passport_reserved,
+    ),
+    (
+        "license_plate",
+        "zh",
+        "fake_license_plate_reserved",
+        fake_license_plate_reserved,
+    ),
+    (
+        "address",
+        "zh",
+        "fake_address_reserved",
+        fake_address_reserved,
+    ),
+    (
+        "date_of_birth",
+        "zh",
+        "fake_date_of_birth_noise",
+        fake_date_of_birth_noise,
+    ),
     ("person", "zh", "fake_person_reserved", fake_person_reserved),
     ("age", "zh", "fake_age_noise", fake_age_noise),
     // en (specs/en.py)
-    ("phone", "en", "fake_phone_en_reserved", fake_phone_en_reserved),
+    (
+        "phone",
+        "en",
+        "fake_phone_en_reserved",
+        fake_phone_en_reserved,
+    ),
     ("ssn", "en", "fake_ssn_en_reserved", fake_ssn_en_reserved),
-    ("credit_card", "en", "fake_credit_card_en_reserved", fake_credit_card_en_reserved),
-    ("address", "en", "fake_address_en_reserved", fake_address_en_reserved),
-    ("person", "en", "fake_person_en_reserved", fake_person_en_reserved),
+    (
+        "credit_card",
+        "en",
+        "fake_credit_card_en_reserved",
+        fake_credit_card_en_reserved,
+    ),
+    (
+        "address",
+        "en",
+        "fake_address_en_reserved",
+        fake_address_en_reserved,
+    ),
+    (
+        "person",
+        "en",
+        "fake_person_en_reserved",
+        fake_person_en_reserved,
+    ),
     // shared (specs/shared.py)
-    ("email", "shared", "fake_email_reserved", fake_email_reserved),
+    (
+        "email",
+        "shared",
+        "fake_email_reserved",
+        fake_email_reserved,
+    ),
     ("ip_address", "shared", "fake_ip_reserved", fake_ip_reserved),
-    ("mac_address", "shared", "fake_mac_reserved", fake_mac_reserved),
+    (
+        "mac_address",
+        "shared",
+        "fake_mac_reserved",
+        fake_mac_reserved,
+    ),
 ];
 
 /// Resolve a faker by its registry function name (e.g. `"fake_phone_reserved"`).
@@ -585,7 +682,10 @@ static BUILTINS: &[(&str, &str, &str, FakerFn)] = &[
 /// `(name, lang)` lookup in `_find_faker_reserved`. The T9 orchestrator does that
 /// `(type, lang)` resolution and passes the resolved function name into Rust.
 pub fn resolve_faker(name: &str) -> Option<FakerFn> {
-    BUILTINS.iter().find(|&&(_, _, n, _)| n == name).map(|&(_, _, _, f)| f)
+    BUILTINS
+        .iter()
+        .find(|&&(_, _, n, _)| n == name)
+        .map(|&(_, _, _, f)| f)
 }
 
 /// `(type, lang)` → built-in faker function name. SSOT for built-in faker
@@ -597,7 +697,10 @@ pub fn resolve_faker(name: &str) -> Option<FakerFn> {
 /// callable lives outside the four built-in modules and is invoked via the
 /// `PyFakerFactory` callback. A `(type, lang)` with no built-in faker → `None`.
 pub fn builtin_faker_name(type_: &str, lang: &str) -> Option<&'static str> {
-    BUILTINS.iter().find(|&&(t, l, _, _)| t == type_ && l == lang).map(|&(_, _, n, _)| n)
+    BUILTINS
+        .iter()
+        .find(|&&(t, l, _, _)| t == type_ && l == lang)
+        .map(|&(_, _, n, _)| n)
 }
 
 /// The set of built-in faker function names (the 22 unique values in [`BUILTINS`],
@@ -717,56 +820,137 @@ mod tests {
 
     #[test]
     fn golden_zh() {
-        assert_eq!(run(fake_phone_reserved, "x", "phone"), ("19999173357".into(), vec![]));
-        assert_eq!(run(fake_phone_landline_reserved, "x", "phone_landline"), ("099-99825000".into(), vec![]));
-        assert_eq!(run(fake_id_number_reserved, "x", "id_number"), ("999905198911095800".into(), vec![]));
-        assert_eq!(run(fake_bank_card_reserved, "x", "bank_card"), ("9999998048759129".into(), vec![]));
-        assert_eq!(run(fake_passport_reserved, "x", "passport"), ("G99999765".into(), vec![]));
-        assert_eq!(run(fake_license_plate_reserved, "x", "license_plate"), ("领J99999".into(), vec![]));
+        assert_eq!(
+            run(fake_phone_reserved, "x", "phone"),
+            ("19999173357".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_phone_landline_reserved, "x", "phone_landline"),
+            ("099-99825000".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_id_number_reserved, "x", "id_number"),
+            ("999905198911095800".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_bank_card_reserved, "x", "bank_card"),
+            ("9999998048759129".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_passport_reserved, "x", "passport"),
+            ("G99999765".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_license_plate_reserved, "x", "license_plate"),
+            ("领J99999".into(), vec![])
+        );
         assert_eq!(
             run(fake_address_reserved, "x", "address"),
-            ("滨海市西陆区白虎街328号".into(), als(&["328 Baihu Street, Xilu District, Binhai City"]))
+            (
+                "滨海市西陆区白虎街328号".into(),
+                als(&["328 Baihu Street, Xilu District, Binhai City"])
+            )
         );
-        assert_eq!(run(fake_person_reserved, "x", "person"), ("卷帘".into(), als(&["Juan Lian", "JuanLian"])));
-        assert_eq!(run(fake_hkid_reserved, "x", "hk_id"), ("Z866262(9)".into(), vec![]));
-        assert_eq!(run(fake_twid_reserved, "x", "tw_id"), ("W765329001".into(), vec![]));
-        assert_eq!(run(fake_macau_id_reserved, "x", "macau_id"), ("9/106281/8".into(), vec![]));
-        assert_eq!(run(fake_taiwan_arc_reserved, "x", "taiwan_arc"), ("WW21682889".into(), vec![]));
+        assert_eq!(
+            run(fake_person_reserved, "x", "person"),
+            ("卷帘".into(), als(&["Juan Lian", "JuanLian"]))
+        );
+        assert_eq!(
+            run(fake_hkid_reserved, "x", "hk_id"),
+            ("Z866262(9)".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_twid_reserved, "x", "tw_id"),
+            ("W765329001".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_macau_id_reserved, "x", "macau_id"),
+            ("9/106281/8".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_taiwan_arc_reserved, "x", "taiwan_arc"),
+            ("WW21682889".into(), vec![])
+        );
     }
 
     #[test]
     fn golden_en() {
-        assert_eq!(run(fake_phone_en_reserved, "x", "phone"), ("(555) 555-0161".into(), vec![]));
-        assert_eq!(run(fake_ssn_en_reserved, "x", "ssn"), ("999-72-5691".into(), vec![]));
-        assert_eq!(run(fake_credit_card_en_reserved, "x", "credit_card"), ("9999993712566298".into(), vec![]));
+        assert_eq!(
+            run(fake_phone_en_reserved, "x", "phone"),
+            ("(555) 555-0161".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_ssn_en_reserved, "x", "ssn"),
+            ("999-72-5691".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_credit_card_en_reserved, "x", "credit_card"),
+            ("9999993712566298".into(), vec![])
+        );
         assert_eq!(
             run(fake_address_en_reserved, "x", "address"),
-            ("742 Evergreen Terrace, Springfield, USA".into(), als(&["美国斯普林菲尔德常青露台742号"]))
+            (
+                "742 Evergreen Terrace, Springfield, USA".into(),
+                als(&["美国斯普林菲尔德常青露台742号"])
+            )
         );
-        assert_eq!(run(fake_person_en_reserved, "x", "person"), ("Jane Roe".into(), als(&["简·罗", "简罗"])));
+        assert_eq!(
+            run(fake_person_en_reserved, "x", "person"),
+            ("Jane Roe".into(), als(&["简·罗", "简罗"]))
+        );
     }
 
     #[test]
     fn golden_shared() {
-        assert_eq!(run(fake_email_reserved, "x", "email"), ("user22601@example.com".into(), vec![]));
-        assert_eq!(run(fake_ip_reserved, "8.8.8.8", "ip_address"), ("192.0.2.213".into(), vec![]));
-        assert_eq!(run(fake_ip_reserved, "2001:4860:4860::8888", "ip_address"), ("2001:db8::3b4e".into(), vec![]));
-        assert_eq!(run(fake_mac_reserved, "x", "mac_address"), ("00:00:5E:00:53:75".into(), vec![]));
+        assert_eq!(
+            run(fake_email_reserved, "x", "email"),
+            ("user22601@example.com".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_ip_reserved, "8.8.8.8", "ip_address"),
+            ("192.0.2.213".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_ip_reserved, "2001:4860:4860::8888", "ip_address"),
+            ("2001:db8::3b4e".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_mac_reserved, "x", "mac_address"),
+            ("00:00:5E:00:53:75".into(), vec![])
+        );
     }
 
     #[test]
     fn golden_numeric() {
-        assert_eq!(run(fake_age_noise, "我今年30岁", "age"), ("我今年27岁".into(), vec![]));
-        assert_eq!(run(fake_date_of_birth_noise, "1990年3月7日", "date_of_birth"), ("1990年4月2日".into(), vec![]));
-        assert_eq!(run(fake_date_of_birth_noise, "1990-03-07", "date_of_birth"), ("1990-03-30".into(), vec![]));
-        assert_eq!(run(fake_date_of_birth_noise, "03/07/1990", "date_of_birth"), ("03/09/1990".into(), vec![]));
+        assert_eq!(
+            run(fake_age_noise, "我今年30岁", "age"),
+            ("我今年27岁".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_date_of_birth_noise, "1990年3月7日", "date_of_birth"),
+            ("1990年4月2日".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_date_of_birth_noise, "1990-03-07", "date_of_birth"),
+            ("1990-03-30".into(), vec![])
+        );
+        assert_eq!(
+            run(fake_date_of_birth_noise, "03/07/1990", "date_of_birth"),
+            ("03/09/1990".into(), vec![])
+        );
     }
 
     // ── Date-arithmetic sanity (independent of RNG) ──────────────────────────
     #[test]
     fn date_roundtrip_and_known_offsets() {
         // round-trip a span of dates through ordinal and back
-        for (y, m, d) in [(1, 1, 1), (1990, 3, 7), (2000, 2, 29), (1999, 12, 31), (2024, 2, 29)] {
+        for (y, m, d) in [
+            (1, 1, 1),
+            (1990, 3, 7),
+            (2000, 2, 29),
+            (1999, 12, 31),
+            (2024, 2, 29),
+        ] {
             let o = ymd_to_ordinal(y, m, d).unwrap();
             assert_eq!(ordinal_to_ymd(o), (y, m, d), "roundtrip {y}-{m}-{d}");
         }
@@ -786,20 +970,32 @@ mod tests {
     fn dob_identity_on_invalid_or_no_match() {
         // No recognized date → unchanged (no RNG consumed)
         let mut rng = ShakeRng::new(&seed_from_value("hello", "date_of_birth", &[0u8; 8]));
-        assert_eq!(fake_date_of_birth_noise("hello", &mut rng), ("hello".into(), vec![]));
+        assert_eq!(
+            fake_date_of_birth_noise("hello", &mut rng),
+            ("hello".into(), vec![])
+        );
         // Chinese numeral months are unmatched → unchanged
         let mut rng = ShakeRng::new(&seed_from_value("三月七号", "date_of_birth", &[0u8; 8]));
-        assert_eq!(fake_date_of_birth_noise("三月七号", &mut rng), ("三月七号".into(), vec![]));
+        assert_eq!(
+            fake_date_of_birth_noise("三月七号", &mut rng),
+            ("三月七号".into(), vec![])
+        );
         // Matched pattern but invalid calendar date (month 13) → identity passthrough
         // (end-to-end at the faker level, not just the ymd_to_ordinal helper)
         let mut rng = ShakeRng::new(&seed_from_value("1990-13-45", "date_of_birth", &[0u8; 8]));
-        assert_eq!(fake_date_of_birth_noise("1990-13-45", &mut rng), ("1990-13-45".into(), vec![]));
+        assert_eq!(
+            fake_date_of_birth_noise("1990-13-45", &mut rng),
+            ("1990-13-45".into(), vec![])
+        );
     }
 
     #[test]
     fn age_identity_when_no_digit() {
         let mut rng = ShakeRng::new(&seed_from_value("no age here", "age", &[0u8; 8]));
-        assert_eq!(fake_age_noise("no age here", &mut rng), ("no age here".into(), vec![]));
+        assert_eq!(
+            fake_age_noise("no age here", &mut rng),
+            ("no age here".into(), vec![])
+        );
         // Empty string → identity (no digits to extract)
         let mut rng = ShakeRng::new(&seed_from_value("", "age", &[0u8; 8]));
         assert_eq!(fake_age_noise("", &mut rng), ("".to_string(), vec![]));
@@ -812,7 +1008,10 @@ mod tests {
         assert_eq!(z.reserved_person_names.len(), 13);
         assert_eq!(z.reserved_person_names_aliases.len(), 13);
         assert_eq!(z.reserved_cities.len(), 3);
-        assert_eq!(z.reserved_cities.iter().map(|c| c.2.len()).sum::<usize>(), 9);
+        assert_eq!(
+            z.reserved_cities.iter().map(|c| c.2.len()).sum::<usize>(),
+            9
+        );
         assert_eq!(z.reserved_addresses_zh_aliases.len(), 9);
         assert_eq!(z.passport_prefixes.len(), 2);
         assert_eq!(z.plate_special_prefixes.len(), 2);
@@ -864,7 +1063,8 @@ mod tests {
         ];
         assert_eq!(pairs.len(), 22, "expected 22 built-in (type,lang) pairs");
 
-        let names: std::collections::HashSet<&str> = builtin_faker_names().iter().copied().collect();
+        let names: std::collections::HashSet<&str> =
+            builtin_faker_names().iter().copied().collect();
         assert_eq!(names.len(), 22, "name-set must have 22 unique entries");
 
         let mut from_table: std::collections::HashSet<&str> = std::collections::HashSet::new();
@@ -872,11 +1072,17 @@ mod tests {
             let name = builtin_faker_name(type_, lang)
                 .unwrap_or_else(|| panic!("no built-in faker for ({type_}, {lang})"));
             assert!(resolve_faker(name).is_some(), "{name} must resolve");
-            assert!(names.contains(name), "{name} must be in builtin_faker_names()");
+            assert!(
+                names.contains(name),
+                "{name} must be in builtin_faker_names()"
+            );
             from_table.insert(name);
         }
         // Every value in the name-set is reachable from some (type,lang) pair.
-        assert_eq!(from_table, names, "table values and name-set must match exactly");
+        assert_eq!(
+            from_table, names,
+            "table values and name-set must match exactly"
+        );
 
         // Unknown pair → None.
         assert!(builtin_faker_name("nonexistent_type", "zh").is_none());
@@ -886,9 +1092,16 @@ mod tests {
     #[test]
     fn resolve_known_and_unknown() {
         for name in [
-            "fake_phone_reserved", "fake_id_number_reserved", "fake_person_reserved",
-            "fake_phone_en_reserved", "fake_person_en_reserved", "fake_email_reserved",
-            "fake_ip_reserved", "fake_mac_reserved", "fake_age_noise", "fake_date_of_birth_noise",
+            "fake_phone_reserved",
+            "fake_id_number_reserved",
+            "fake_person_reserved",
+            "fake_phone_en_reserved",
+            "fake_person_en_reserved",
+            "fake_email_reserved",
+            "fake_ip_reserved",
+            "fake_mac_reserved",
+            "fake_age_noise",
+            "fake_date_of_birth_noise",
         ] {
             assert!(resolve_faker(name).is_some(), "{name} should resolve");
         }
@@ -902,7 +1115,10 @@ mod tests {
         let used = std::collections::HashSet::new();
         let (fake, aliases) =
             generate_unique_fake(fake_person_reserved, "x", "person", &[0u8; 8], &used).unwrap();
-        assert_eq!((fake, aliases), ("卷帘".into(), als(&["Juan Lian", "JuanLian"])));
+        assert_eq!(
+            (fake, aliases),
+            ("卷帘".into(), als(&["Juan Lian", "JuanLian"]))
+        );
     }
 
     #[test]
@@ -939,7 +1155,11 @@ mod tests {
         // must surface as Ok(None) (caller falls back), not an error.
         let used = std::collections::HashSet::new();
         let got = try_generate_unique_fake(
-            fake_date_of_birth_noise, "2000年1月", "date_of_birth", &[0u8; 8], &used,
+            fake_date_of_birth_noise,
+            "2000年1月",
+            "date_of_birth",
+            &[0u8; 8],
+            &used,
         )
         .unwrap();
         assert!(got.is_none(), "expected exhaustion → None, got {got:?}");
@@ -950,7 +1170,11 @@ mod tests {
         // The fake-or-error convenience preserves its contract: exhaustion → Err.
         let used = std::collections::HashSet::new();
         let err = generate_unique_fake(
-            fake_date_of_birth_noise, "2000年1月", "date_of_birth", &[0u8; 8], &used,
+            fake_date_of_birth_noise,
+            "2000年1月",
+            "date_of_birth",
+            &[0u8; 8],
+            &used,
         )
         .unwrap_err();
         assert!(err.contains("unique fake"), "unexpected error: {err}");

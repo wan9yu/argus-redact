@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use wasm_bindgen::JsValue;
 use wasm_bindgen_test::*;
 
-use argus_redact_wasm::{restore, StreamingRedactor};
+use argus_redact_wasm::{StreamingRedactor, restore};
 
 /// Fixed salt shared with the Python oracle so the MT19937 pseudonym codes
 /// (`P-NNNNN` / `IP-NNNNN`) are byte-identical across runtimes.
@@ -142,7 +142,11 @@ fn restore_key(text: &str, key: &HashMap<String, String>) -> String {
 /// the original.
 #[wasm_bindgen_test]
 fn email_straddle_no_leak_and_restores() {
-    let input = format!("{} contact user@example.com here {}", "a".repeat(3830), "b".repeat(300));
+    let input = format!(
+        "{} contact user@example.com here {}",
+        "a".repeat(3830),
+        "b".repeat(300)
+    );
     let chunks = chunk(&input, 50);
     let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
     let (ds, key) = stream(&refs, &Opts::new("en"));
@@ -162,7 +166,11 @@ fn email_straddle_no_leak_and_restores() {
 /// raw IPv4 must not appear, and restore recovers the original.
 #[wasm_bindgen_test]
 fn ipv4_straddle_no_leak_and_restores() {
-    let input = format!("{} from 203.0.113.7 ok {}", "a".repeat(3830), "b".repeat(300));
+    let input = format!(
+        "{} from 203.0.113.7 ok {}",
+        "a".repeat(3830),
+        "b".repeat(300)
+    );
     let chunks = chunk(&input, 50);
     let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
     let (ds, key) = stream(&refs, &Opts::new("en"));
@@ -184,7 +192,11 @@ fn ipv4_straddle_no_leak_and_restores() {
 /// never appears in the downstream. This is the case that must match Python now.
 #[wasm_bindgen_test]
 fn person_name_straddle_snap_no_leak() {
-    let input = format!("{} Mary Jane Watson Parker {}", "q".repeat(3829), "z".repeat(300));
+    let input = format!(
+        "{} Mary Jane Watson Parker {}",
+        "q".repeat(3829),
+        "z".repeat(300)
+    );
     let chunks = chunk(&input, 64);
     let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
     let opts = Opts::new("en")
@@ -212,7 +224,10 @@ fn open_ended_token_stays_bounded() {
     // The assertion is simply that this returns (no panic / no unbounded hang).
     let (ds, _key) = stream(&refs, &Opts::new("en"));
     // The bounded-drain emits the head; the downstream is non-empty and finite.
-    assert!(!ds.is_empty(), "open-ended token must still drain a bounded prefix");
+    assert!(
+        !ds.is_empty(),
+        "open-ended token must still drain a bounded prefix"
+    );
 }
 
 /// A clean multi-chunk redact → restore roundtrip with sentence boundaries: the
@@ -226,7 +241,10 @@ fn multi_chunk_redact_restore_roundtrip() {
     let (ds, key) = stream(&refs, &opts);
 
     for raw in ["John Smith", "a@b.com", "8.8.8.8"] {
-        assert!(!ds.contains(raw), "raw PII '{raw}' leaked into the downstream");
+        assert!(
+            !ds.contains(raw),
+            "raw PII '{raw}' leaked into the downstream"
+        );
     }
     assert_eq!(
         restore_key(&ds, &key),
@@ -249,8 +267,14 @@ fn zh_region_evidence_cross_cut_no_leak() {
     let chunks = chunk(input, 100); // single chunk → feed + flush
     let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
     let (ds, _key) = stream(&refs, &Opts::new("zh"));
-    assert!(!ds.contains("西湖区"), "bare region leaked in wasm streaming: {ds}");
-    assert!(!ds.contains("13800138000"), "phone leaked in wasm streaming: {ds}");
+    assert!(
+        !ds.contains("西湖区"),
+        "bare region leaked in wasm streaming: {ds}"
+    );
+    assert!(
+        !ds.contains("13800138000"),
+        "phone leaked in wasm streaming: {ds}"
+    );
 }
 
 /// Multi-line SSH private key streamed line-by-line: each `\n` is an always-boundary
@@ -273,7 +297,10 @@ fn ssh_private_key_line_by_line_no_leak() {
         !ds.contains("-----BEGIN OPENSSH PRIVATE KEY-----"),
         "SSH BEGIN line leaked in wasm streaming: {ds}"
     );
-    assert!(!ds.contains("b3BlbnNzaC1"), "SSH key body leaked in wasm streaming: {ds}");
+    assert!(
+        !ds.contains("b3BlbnNzaC1"),
+        "SSH key body leaked in wasm streaming: {ds}"
+    );
 }
 
 /// A validating 680-character JWT whose third segment starts late.
@@ -288,7 +315,11 @@ fn jwt_680() -> String {
     let signature = "B".repeat(59);
     let token = format!("{header}.{payload}.{signature}");
     assert_eq!(token.len(), 680, "fixture token must be 680 characters");
-    assert_eq!(token.as_bytes()[620], b'.', "second dot must sit at index 620");
+    assert_eq!(
+        token.as_bytes()[620],
+        b'.',
+        "second dot must sit at index 620"
+    );
     assert!(token[..621].ends_with('.'));
     assert_eq!(token[..621].matches('.').count(), 2);
     token
@@ -306,7 +337,9 @@ fn jwt_680() -> String {
 fn jwt_64_char_feeds_do_not_forward_token_or_head() {
     let token = jwt_680();
     let head = &token[..40];
-    let prefixes = [3475, 3500, 3525, 3550, 3575, 3600, 3625, 3650, 3675, 3700, 3800];
+    let prefixes = [
+        3475, 3500, 3525, 3550, 3575, 3600, 3625, 3650, 3675, 3700, 3800,
+    ];
     let tail = " end";
     for prefix_len in prefixes {
         let text = format!("{}{token}{tail}", " ".repeat(prefix_len));
@@ -347,9 +380,13 @@ fn reported_word_slices_should_not_forward_jwt_when_prefix_ends_on_a_letter() {
     let token = jwt_680();
     let head = &token[..40];
     let filler = "lorem ipsum dolor sit amet ".repeat(200);
-    let prefixes = [3475, 3500, 3525, 3550, 3575, 3600, 3625, 3650, 3675, 3700, 3800];
+    let prefixes = [
+        3475, 3500, 3525, 3550, 3575, 3600, 3625, 3650, 3675, 3700, 3800,
+    ];
     assert!(
-        prefixes.iter().all(|&n| filler.as_bytes()[n - 1].is_ascii_alphabetic()),
+        prefixes
+            .iter()
+            .all(|&n| filler.as_bytes()[n - 1].is_ascii_alphabetic()),
         "reported prefixes must end on a letter so a space substitution cannot pass"
     );
 
@@ -396,7 +433,11 @@ fn reported_word_slices_should_not_forward_jwt_when_prefix_ends_on_a_letter() {
 /// `{"John Roe": "Mary Jane Watson Parker"}`. wasm must reproduce it byte-for-byte.
 #[wasm_bindgen_test]
 fn cross_runtime_parity_person_straddle() {
-    let input = format!("{} Mary Jane Watson Parker {}", "q".repeat(3829), "z".repeat(300));
+    let input = format!(
+        "{} Mary Jane Watson Parker {}",
+        "q".repeat(3829),
+        "z".repeat(300)
+    );
     let chunks = chunk(&input, 64);
     let refs: Vec<&str> = chunks.iter().map(String::as_str).collect();
     let opts = Opts::new("en")
@@ -405,10 +446,16 @@ fn cross_runtime_parity_person_straddle() {
     let (ds, key) = stream(&refs, &opts);
 
     let expected_ds = format!("{} John Roe {}", "q".repeat(3829), "z".repeat(300));
-    assert_eq!(ds, expected_ds, "wasm streamed downstream must match Python byte-for-byte");
+    assert_eq!(
+        ds, expected_ds,
+        "wasm streamed downstream must match Python byte-for-byte"
+    );
 
     let mut expected_key = HashMap::new();
-    expected_key.insert("John Roe".to_string(), "Mary Jane Watson Parker".to_string());
+    expected_key.insert(
+        "John Roe".to_string(),
+        "Mary Jane Watson Parker".to_string(),
+    );
     assert_eq!(key, expected_key, "wasm aggregate key must match Python");
 }
 
@@ -418,7 +465,11 @@ fn cross_runtime_parity_person_straddle() {
 #[wasm_bindgen_test]
 fn cross_runtime_parity_email_ipv4_keys() {
     // Email straddle.
-    let email_in = format!("{} contact user@example.com here {}", "a".repeat(3830), "b".repeat(300));
+    let email_in = format!(
+        "{} contact user@example.com here {}",
+        "a".repeat(3830),
+        "b".repeat(300)
+    );
     let echunks = chunk(&email_in, 50);
     let erefs: Vec<&str> = echunks.iter().map(String::as_str).collect();
     let (_eds, ekey) = stream(&erefs, &Opts::new("en"));
@@ -429,7 +480,11 @@ fn cross_runtime_parity_email_ipv4_keys() {
     );
 
     // IPv4 straddle.
-    let ip_in = format!("{} from 203.0.113.7 ok {}", "a".repeat(3830), "b".repeat(300));
+    let ip_in = format!(
+        "{} from 203.0.113.7 ok {}",
+        "a".repeat(3830),
+        "b".repeat(300)
+    );
     let ipchunks = chunk(&ip_in, 50);
     let iprefs: Vec<&str> = ipchunks.iter().map(String::as_str).collect();
     let (_ipds, ipkey) = stream(&iprefs, &Opts::new("en"));
@@ -526,7 +581,10 @@ fn zh_cross_sentence_context_window_parity() {
         128
     );
     // Both the phone and the evidence-gated region must be absent from the downstream.
-    assert!(!out.contains("13800138000"), "phone leaked in zh cross-sentence test: {out}");
+    assert!(
+        !out.contains("13800138000"),
+        "phone leaked in zh cross-sentence test: {out}"
+    );
     assert!(
         !out.contains("西湖区"),
         "evidence-gated region leaked across the sentence boundary (context window failed): {out}"

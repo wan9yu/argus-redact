@@ -383,7 +383,14 @@ pub fn merge_entities_with_text(entities: Vec<PatternMatch>, text: &str) -> Vec<
 mod tests {
     use super::*;
     fn pm(text: &str, s: usize, e: usize, conf: f64) -> PatternMatch {
-        PatternMatch { text: text.into(), type_: "x".into(), start: s, end: e, confidence: conf, layer: 0 }
+        PatternMatch {
+            text: text.into(),
+            type_: "x".into(),
+            start: s,
+            end: e,
+            confidence: conf,
+            layer: 0,
+        }
     }
     #[test]
     fn longer_span_wins() {
@@ -408,12 +415,26 @@ mod tests {
 
     /// Build a typed PatternMatch for the priority tests.
     fn pmt(text: &str, type_: &str, s: usize, e: usize, conf: f64, layer: u8) -> PatternMatch {
-        PatternMatch { text: text.into(), type_: type_.into(), start: s, end: e, confidence: conf, layer }
+        PatternMatch {
+            text: text.into(),
+            type_: type_.into(),
+            start: s,
+            end: e,
+            confidence: conf,
+            layer,
+        }
     }
 
     /// Reduce to the comparable tuple shape used by the priority-split assertions.
     fn tup(e: &PatternMatch) -> (String, String, usize, usize, f64, u8) {
-        (e.text.clone(), e.type_.clone(), e.start, e.end, e.confidence, e.layer)
+        (
+            e.text.clone(),
+            e.type_.clone(),
+            e.start,
+            e.end,
+            e.confidence,
+            e.layer,
+        )
     }
 
     fn assert_merged(got: &[PatternMatch], expected: &[(&str, &str, usize, usize, f64, u8)]) {

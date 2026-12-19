@@ -1,7 +1,7 @@
 //! Embedded per-language pattern data (SSOT), parsed once.
+use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::OnceLock;
-use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct PatternData {
@@ -26,12 +26,21 @@ pub struct PatternData {
 }
 
 macro_rules! lang_ron {
-    ($lang:literal) => { ($lang, include_str!(concat!("../data/", $lang, ".ron"))) };
+    ($lang:literal) => {
+        ($lang, include_str!(concat!("../data/", $lang, ".ron")))
+    };
 }
 
 static RAW: &[(&str, &str)] = &[
-    lang_ron!("shared"), lang_ron!("zh"), lang_ron!("en"), lang_ron!("ja"),
-    lang_ron!("ko"), lang_ron!("de"), lang_ron!("uk"), lang_ron!("in"), lang_ron!("br"),
+    lang_ron!("shared"),
+    lang_ron!("zh"),
+    lang_ron!("en"),
+    lang_ron!("ja"),
+    lang_ron!("ko"),
+    lang_ron!("de"),
+    lang_ron!("uk"),
+    lang_ron!("in"),
+    lang_ron!("br"),
 ];
 
 static PARSED: OnceLock<HashMap<String, Vec<PatternData>>> = OnceLock::new();
@@ -40,8 +49,8 @@ fn parsed() -> &'static HashMap<String, Vec<PatternData>> {
     PARSED.get_or_init(|| {
         let mut m = HashMap::new();
         for (lang, raw) in RAW {
-            let pats: Vec<PatternData> = ron::from_str(raw)
-                .unwrap_or_else(|e| panic!("RON parse error in {lang}.ron: {e}"));
+            let pats: Vec<PatternData> =
+                ron::from_str(raw).unwrap_or_else(|e| panic!("RON parse error in {lang}.ron: {e}"));
             m.insert(lang.to_string(), pats);
         }
         m
@@ -64,11 +73,14 @@ mod tests {
     #[test]
     fn shared_parses_and_has_email() {
         let pats = builtin_patterns("shared");
-        assert!(pats.iter().any(|p| p.type_ == "email" && p.validator.as_deref() == Some("email")));
+        assert!(
+            pats.iter()
+                .any(|p| p.type_ == "email" && p.validator.as_deref() == Some("email"))
+        );
     }
     #[test]
     fn all_langs_parse() {
-        for lang in ["shared","zh","en","ja","ko","de","uk","in","br"] {
+        for lang in ["shared", "zh", "en", "ja", "ko", "de", "uk", "in", "br"] {
             let _ = builtin_patterns(lang); // panics on RON error via parsed()
         }
     }

@@ -1,5 +1,5 @@
+use argus_redact_core::{map_spans_to_original as core_map, normalize_text as core_norm};
 use pyo3::prelude::*;
-use argus_redact_core::{normalize_text as core_norm, map_spans_to_original as core_map};
 
 #[pyfunction]
 pub fn normalize_text(text: &str) -> (String, Option<Vec<usize>>) {

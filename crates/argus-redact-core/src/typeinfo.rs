@@ -769,7 +769,7 @@ mod tests {
                 "phone",
                 RegistryDefault {
                     strategy: Some("remove".to_string()),
-                    prefix: None,        // absent → built-in fallback (PHON)
+                    prefix: None, // absent → built-in fallback (PHON)
                     category_label: None,
                 },
             )])),

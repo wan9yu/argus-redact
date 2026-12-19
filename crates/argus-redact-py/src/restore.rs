@@ -75,7 +75,8 @@ pub fn restore_guarded<'py>(
     nonce: Option<String>,
     scope: Option<Vec<String>>,
 ) -> PyResult<GuardedRestoreOut> {
-    let anchor = nonce.map(|nonce| Anchor::new(nonce, scope.unwrap_or_default().into_iter().collect()));
+    let anchor =
+        nonce.map(|nonce| Anchor::new(nonce, scope.unwrap_or_default().into_iter().collect()));
 
     // Pure-Rust guard + substitution; no Python object is touched inside.
     let result = py

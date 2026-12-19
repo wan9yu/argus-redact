@@ -56,7 +56,11 @@ macro_rules! embed_ron {
 }
 embed_ron!(zh_data, ZhPersonData, "../data/zh_person.ron");
 embed_ron!(en_data, EnPersonData, "../data/en_person.ron");
-embed_ron!(en_common_words_data, EnCommonWords, "../data/en_common_words.ron");
+embed_ron!(
+    en_common_words_data,
+    EnCommonWords,
+    "../data/en_common_words.ron"
+);
 
 // ── zh accessors ────────────────────────────────────────────────────────────
 
@@ -186,7 +190,10 @@ mod tests {
         }
         // Name-like leading tokens are NOT in the set (signal corroborates):
         for w in ["marco", "wei", "mohammed", "aisha", "sanjay", "olga"] {
-            assert!(!common_words_en_set().contains(w), "{w:?} must not be a common word");
+            assert!(
+                !common_words_en_set().contains(w),
+                "{w:?} must not be a common word"
+            );
         }
         // Lexicon is authored lowercase — uppercased forms are absent (membership
         // tests lowercase-fold the token first).

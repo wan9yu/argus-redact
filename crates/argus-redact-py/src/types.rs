@@ -1,5 +1,5 @@
-use pyo3::prelude::*;
 use argus_redact_core::PatternMatch as CorePM;
+use pyo3::prelude::*;
 
 /// A PII match detected by regex pattern. PyO3 wrapper over the pure-core type.
 #[pyclass(name = "PatternMatch", frozen, get_all, from_py_object)]
@@ -44,8 +44,22 @@ impl From<&PyPatternMatch> for CorePM {
 impl PyPatternMatch {
     #[new]
     #[pyo3(signature = (text, type_, start, end, confidence=1.0, layer=0))]
-    fn new(text: String, type_: String, start: usize, end: usize, confidence: f64, layer: u8) -> Self {
-        Self { text, type_, start, end, confidence, layer }
+    fn new(
+        text: String,
+        type_: String,
+        start: usize,
+        end: usize,
+        confidence: f64,
+        layer: u8,
+    ) -> Self {
+        Self {
+            text,
+            type_,
+            start,
+            end,
+            confidence,
+            layer,
+        }
     }
 
     fn __repr__(&self) -> String {

@@ -39,7 +39,12 @@ pub enum HintKind {
     /// `pii_density`: bucketed count of non-self_reference L1 entities.
     PiiDensity { level: String, count: usize },
     /// `near_miss_format`: a validator-rejected format match (region = span).
-    NearMissFormat { original_type: String, text: String, start: usize, end: usize },
+    NearMissFormat {
+        original_type: String,
+        text: String,
+        start: usize,
+        end: usize,
+    },
     /// `text_intent`: "neutral" | "narrative" | "casual" | "instruction".
     TextIntent { intent: String },
     /// `self_reference_tier`: tier 1/2/3 + whether any self-ref is kinship.
@@ -87,7 +92,9 @@ fn is_kinship(text: &str) -> bool {
     if kinship_exact().contains(text) {
         return true;
     }
-    kinship_prefixes().iter().any(|p| text.starts_with(p.as_str()))
+    kinship_prefixes()
+        .iter()
+        .any(|p| text.starts_with(p.as_str()))
 }
 
 /// Port of `_is_interaction_command`. Short-circuit order: prefixes → suffixes →
@@ -136,8 +143,10 @@ pub fn produce_hints_l1(
 ) -> Vec<Hint> {
     let mut hints: Vec<Hint> = Vec::new();
 
-    let self_refs: Vec<&PatternMatch> =
-        entities.iter().filter(|e| e.type_ == "self_reference").collect();
+    let self_refs: Vec<&PatternMatch> = entities
+        .iter()
+        .filter(|e| e.type_ == "self_reference")
+        .collect();
     let others_count = entities.len() - self_refs.len();
 
     // pii_density (always; excludes self_reference).
@@ -183,7 +192,11 @@ pub fn produce_hints_l1(
     }
 
     if self_refs.is_empty() {
-        let intent = if others_count > 0 { "narrative" } else { "neutral" };
+        let intent = if others_count > 0 {
+            "narrative"
+        } else {
+            "neutral"
+        };
         hints.push(Hint {
             kind: HintKind::TextIntent {
                 intent: intent.to_string(),
@@ -410,7 +423,10 @@ mod tests {
         for h in hints {
             match &h.kind {
                 HintKind::TextIntent { intent: i } => intent = Some(i.clone()),
-                HintKind::SelfReferenceTier { tier: t, has_kinship: k } => {
+                HintKind::SelfReferenceTier {
+                    tier: t,
+                    has_kinship: k,
+                } => {
                     tier = Some(*t);
                     has_kinship = Some(*k);
                 }
@@ -449,7 +465,10 @@ mod tests {
     fn selfref_plus_command_is_instruction_tier3() {
         let ents = [pm("me", "self_reference")];
         let h = produce_hints_l1(&ents, "please tell me about it", &[]);
-        assert_eq!(summarize(&h), (Some("instruction".into()), Some(3), Some(false)));
+        assert_eq!(
+            summarize(&h),
+            (Some("instruction".into()), Some(3), Some(false))
+        );
         // pii_density + self_reference_tier + text_intent.
         assert_eq!(h.len(), 3);
         assert!(matches!(h[0].kind, HintKind::PiiDensity { .. }));
@@ -459,7 +478,10 @@ mod tests {
     fn selfref_plus_other_pii_is_narrative_tier1() {
         let ents = [pm("me", "self_reference"), pm("555-1234", "phone")];
         let h = produce_hints_l1(&ents, "me and the number 555-1234 are here", &[]);
-        assert_eq!(summarize(&h), (Some("narrative".into()), Some(1), Some(false)));
+        assert_eq!(
+            summarize(&h),
+            (Some("narrative".into()), Some(1), Some(false))
+        );
     }
 
     #[test]
@@ -482,7 +504,10 @@ mod tests {
         // command wins → instruction even with other_pii; other_pii → tier 1.
         let ents = [pm("me", "self_reference"), pm("555-1234", "phone")];
         let h = produce_hints_l1(&ents, "please tell me about 555-1234", &[]);
-        assert_eq!(summarize(&h), (Some("instruction".into()), Some(1), Some(false)));
+        assert_eq!(
+            summarize(&h),
+            (Some("instruction".into()), Some(1), Some(false))
+        );
     }
 
     #[test]
@@ -490,7 +515,10 @@ mod tests {
         // 请帮我 is a command prefix; 我妈 kinship → command-but-kinship → tier 1.
         let ents = [pm("我妈", "self_reference")];
         let h = produce_hints_l1(&ents, "请帮我找我妈", &[]);
-        assert_eq!(summarize(&h), (Some("instruction".into()), Some(1), Some(true)));
+        assert_eq!(
+            summarize(&h),
+            (Some("instruction".into()), Some(1), Some(true))
+        );
     }
 
     #[test]
@@ -498,14 +526,20 @@ mod tests {
         // English command + kinship self-ref, no other PII → tier 1 (not 3).
         let ents = [pm("我妈", "self_reference")];
         let h = produce_hints_l1(&ents, "please tell me about 我妈", &[]);
-        assert_eq!(summarize(&h), (Some("instruction".into()), Some(1), Some(true)));
+        assert_eq!(
+            summarize(&h),
+            (Some("instruction".into()), Some(1), Some(true))
+        );
     }
 
     #[test]
     fn all_flags_is_instruction_tier1() {
         let ents = [pm("我妈", "self_reference"), pm("555-1234", "phone")];
         let h = produce_hints_l1(&ents, "请帮我找我妈 555-1234", &[]);
-        assert_eq!(summarize(&h), (Some("instruction".into()), Some(1), Some(true)));
+        assert_eq!(
+            summarize(&h),
+            (Some("instruction".into()), Some(1), Some(true))
+        );
     }
 
     #[test]
@@ -514,7 +548,10 @@ mod tests {
         let ents = [pm("my brother", "self_reference")];
         let h = produce_hints_l1(&ents, "my brother lives here", &[]);
         let (intent, tier, hk) = summarize(&h);
-        assert_eq!((intent, tier, hk), (Some("casual".into()), Some(1), Some(true)));
+        assert_eq!(
+            (intent, tier, hk),
+            (Some("casual".into()), Some(1), Some(true))
+        );
     }
 
     #[test]
@@ -608,7 +645,10 @@ mod tests {
         // nm.end == e.start (entity immediately AFTER the near-miss).
         let nms_first = [pm_at("13800138000", "id_number", 0)];
         let after = [pm_at("110101199003078888", "phone", 11)];
-        assert_eq!(near_miss_count(&produce_hints_l1(&after, text, &nms_first)), 1);
+        assert_eq!(
+            near_miss_count(&produce_hints_l1(&after, text, &nms_first)),
+            1
+        );
     }
 
     // ── near_miss suppression: differential byte-identity proof ──
@@ -710,13 +750,21 @@ mod tests {
         // the different-type one must still be found (scan the whole overlap window)
         check(&[span("a", 0, 10), span("b", 2, 4)], &[span("a", 1, 3)]);
         // nested / contained spans
-        check(&[span("b", 0, 20), span("a", 5, 7)], &[span("a", 6, 8), span("c", 1, 2)]);
+        check(
+            &[span("b", 0, 20), span("a", 5, 7)],
+            &[span("a", 6, 8), span("c", 1, 2)],
+        );
         // adjacent / touching: e.end == nm.start and nm.end == e.start are NOT overlaps
         check(&[span("b", 0, 11)], &[span("a", 11, 29)]); // entity immediately before
         check(&[span("b", 11, 29)], &[span("a", 0, 11)]); // entity immediately after
         // a near-miss overlapping several mixed-type entities
         check(
-            &[span("a", 0, 3), span("b", 2, 5), span("c", 4, 9), span("a", 8, 12)],
+            &[
+                span("a", 0, 3),
+                span("b", 2, 5),
+                span("c", 4, 9),
+                span("a", 8, 12),
+            ],
             &[span("a", 1, 10)],
         );
         // out-of-order (fan-out-style) entity input stays byte-identical
@@ -734,11 +782,14 @@ mod tests {
     fn produce_hints_emits_reference_near_miss_sequence() {
         // Proves the PUBLIC path emits the same NearMissFormat hints (fields + order)
         // the reference oracle would keep — not just the same boolean decisions.
-        let ents = [pm_at("6217000000000001", "bank_card", 3), pm_at("13800138000", "phone", 30)];
+        let ents = [
+            pm_at("6217000000000001", "bank_card", 3),
+            pm_at("13800138000", "phone", 30),
+        ];
         let nms = [
             pm_at("6217000000000001", "credit_card", 3), // overlaps bank_card (diff type)
             pm_at("110101199003078888", "id_number", 50), // nothing claims it
-            pm_at("13800138000", "id_number", 30),        // overlaps phone (diff type)
+            pm_at("13800138000", "id_number", 30),       // overlaps phone (diff type)
         ];
         let h = produce_hints_l1(&ents, "unused for near-miss decisions", &nms);
         let expected: Vec<(String, usize, usize)> = nms
@@ -750,9 +801,12 @@ mod tests {
         let got: Vec<(String, usize, usize)> = h
             .iter()
             .filter_map(|hint| match &hint.kind {
-                HintKind::NearMissFormat { original_type, start, end, .. } => {
-                    Some((original_type.clone(), *start, *end))
-                }
+                HintKind::NearMissFormat {
+                    original_type,
+                    start,
+                    end,
+                    ..
+                } => Some((original_type.clone(), *start, *end)),
                 _ => None,
             })
             .collect();
@@ -787,7 +841,10 @@ mod tests {
         // Non-text_intent-only hint list also falls through to default.
         assert_eq!(
             get_person_threshold(&[Hint {
-                kind: HintKind::SelfReferenceTier { tier: 2, has_kinship: false }
+                kind: HintKind::SelfReferenceTier {
+                    tier: 2,
+                    has_kinship: false
+                }
             }]),
             0.8
         );
@@ -797,7 +854,10 @@ mod tests {
 
     fn srt(tier: u8) -> Hint {
         Hint {
-            kind: HintKind::SelfReferenceTier { tier, has_kinship: false },
+            kind: HintKind::SelfReferenceTier {
+                tier,
+                has_kinship: false,
+            },
         }
     }
 
@@ -840,9 +900,9 @@ mod tests {
         // The Python truth set (captured via a one-off sweep of
         // `chr(c).isspace()` for c in 0..0x110000):
         const PY_ISSPACE: &[u32] = &[
-            0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x001C, 0x001D, 0x001E, 0x001F, 0x0020,
-            0x0085, 0x00A0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006,
-            0x2007, 0x2008, 0x2009, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000,
+            0x0009, 0x000A, 0x000B, 0x000C, 0x000D, 0x001C, 0x001D, 0x001E, 0x001F, 0x0020, 0x0085,
+            0x00A0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008,
+            0x2009, 0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000,
         ];
         let py_set: std::collections::HashSet<u32> = PY_ISSPACE.iter().copied().collect();
         for cp in 0u32..0x110000 {

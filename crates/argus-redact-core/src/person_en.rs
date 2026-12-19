@@ -34,7 +34,7 @@ use std::sync::LazyLock;
 
 use fancy_regex::Regex;
 
-use crate::evidence_detector::{proximity_evidence, ProximityIndex};
+use crate::evidence_detector::{ProximityIndex, proximity_evidence};
 use crate::person_data::{common_words_en_set, given_names_en_set, surnames_en_set};
 use crate::reserved_range::CharOffsetCursor;
 use crate::types::PatternMatch;
@@ -67,7 +67,8 @@ use crate::types::PatternMatch;
 /// Requiring the token to end in `\p{Ll}` then drops a trailing possessive so
 /// `Brown's account` still tokenizes as `Brown` and the surname look-back fires.
 static TOKEN_PAT: LazyLock<Regex> = LazyLock::new(|| {
-    let pat = r"(?<!\p{L})\p{Lu}(?:[\p{Ll}\p{Lu}]|['\u{2019}]\p{Lu}|-\p{L})*\p{Ll}|(?<!\p{L})\p{Lu}\.";
+    let pat =
+        r"(?<!\p{L})\p{Lu}(?:[\p{Ll}\p{Lu}]|['\u{2019}]\p{Lu}|-\p{L})*\p{Ll}|(?<!\p{L})\p{Lu}\.";
     Regex::new(pat)
         .unwrap_or_else(|e| panic!("person_en: _TOKEN_PAT compile failed: {e}\nPattern: {pat}"))
 });
@@ -88,10 +89,39 @@ struct Token {
 /// capitalized words.
 static TITLES: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     [
-        "mr", "mrs", "ms", "mx", "miss", "dr", "prof", "professor", "sir",
-        "madam", "madame", "rev", "reverend", "hon", "fr", "st", "capt",
-        "captain", "lt", "sgt", "gen", "col", "maj", "sen", "rep", "gov",
-        "pres", "president", "judge", "officer", "dame", "lord", "lady",
+        "mr",
+        "mrs",
+        "ms",
+        "mx",
+        "miss",
+        "dr",
+        "prof",
+        "professor",
+        "sir",
+        "madam",
+        "madame",
+        "rev",
+        "reverend",
+        "hon",
+        "fr",
+        "st",
+        "capt",
+        "captain",
+        "lt",
+        "sgt",
+        "gen",
+        "col",
+        "maj",
+        "sen",
+        "rep",
+        "gov",
+        "pres",
+        "president",
+        "judge",
+        "officer",
+        "dame",
+        "lord",
+        "lady",
     ]
     .into_iter()
     .collect()
@@ -191,7 +221,10 @@ fn score_bare_surname(
         start,
         end,
         prox_index,
-        &[(PROXIMITY_NEAR, W_PROXIMITY_NEAR), (PROXIMITY_MID, W_PROXIMITY_MID)],
+        &[
+            (PROXIMITY_NEAR, W_PROXIMITY_NEAR),
+            (PROXIMITY_MID, W_PROXIMITY_MID),
+        ],
     );
 
     // No corroboration → don't match at L1 (leave to L2 NER).
@@ -318,8 +351,7 @@ pub fn detect_person_names(
             .filter(|n| !n.is_empty())
             .collect();
         if !sorted_names.is_empty() {
-            sorted_names
-                .sort_by_key(|n| std::cmp::Reverse(n.chars().count()));
+            sorted_names.sort_by_key(|n| std::cmp::Reverse(n.chars().count()));
             // Shared per-match emit: append a known-name hit at confidence 1.0,
             // deduped on the exact (start, end) char span. Used by both the
             // normal alternation path and the per-name fallback so the emit
@@ -457,8 +489,7 @@ pub fn detect_person_names(
             // gap2 = text[prev2.end() : prev.start()]
             // prev2_word = prev2.group().rstrip(".")
             let prev2_word = rstrip_dot(&prev2.word);
-            if gap_is_blank(&text_chars, prev2.end, prev.start)
-                && given_names.contains(prev2_word)
+            if gap_is_blank(&text_chars, prev2.end, prev.start) && given_names.contains(prev2_word)
             {
                 match_start = prev2.start;
                 first = &prev2.word;
@@ -767,7 +798,10 @@ mod tests {
         // lowercase) — same as the old ASCII pattern.
         assert_eq!(tokens("ABC"), Vec::<String>::new());
         // A single-capital initial `J.` still matches via the second alt.
-        assert_eq!(tokens("J. Smith"), vec!["J.".to_string(), "Smith".to_string()]);
+        assert_eq!(
+            tokens("J. Smith"),
+            vec!["J.".to_string(), "Smith".to_string()]
+        );
     }
 
     #[test]
@@ -834,11 +868,7 @@ mod tests {
         // end at 12 is 2 → near bucket). The signals are additive — proximity
         // raises the already-emitting name-like score to the 1.0 cap.
         assert_eq!(
-            detect_with_pii(
-                "Quincy Smith, 4155551234",
-                &[],
-                &[pii("phone", 14, 24)],
-            ),
+            detect_with_pii("Quincy Smith, 4155551234", &[], &[pii("phone", 14, 24)],),
             vec![row("Quincy Smith", 0, 12, 1.0)]
         );
     }
@@ -1273,7 +1303,10 @@ mod tests {
             .collect();
         assert_eq!(batch, per_span, "batch scores must equal per-span scores");
         // Not vacuously all-zero: bare "Lake Park" near the phone scores 0.3 + 0.5.
-        assert!((batch[2] - 0.8).abs() < 1e-9, "Lake Park + phone proximity: {batch:?}");
+        assert!(
+            (batch[2] - 0.8).abs() < 1e-9,
+            "Lake Park + phone proximity: {batch:?}"
+        );
     }
 
     #[test]
@@ -1306,14 +1339,9 @@ mod tests {
         let pathological = "A".to_string() + &"a".repeat(1_000_000);
         // Just calling it must not panic; the result is whatever the graceful
         // scan produces (possibly empty) — we only assert it returns a Vec.
-        let _got: Vec<PatternMatch> =
-            detect_person_names(&pathological, &[], &[], SCORE_THRESHOLD);
+        let _got: Vec<PatternMatch> = detect_person_names(&pathological, &[], &[], SCORE_THRESHOLD);
         // Also exercise the known_names emit path on the same input.
-        let _got2: Vec<PatternMatch> = detect_person_names(
-            &pathological,
-            &[],
-            &["Alice".to_string()],
-            SCORE_THRESHOLD,
-        );
+        let _got2: Vec<PatternMatch> =
+            detect_person_names(&pathological, &[], &["Alice".to_string()], SCORE_THRESHOLD);
     }
 }

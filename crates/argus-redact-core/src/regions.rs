@@ -12,8 +12,8 @@ use fancy_regex::Regex;
 use serde::Deserialize;
 
 use crate::evidence_detector::{
-    build_person_identifying_index, candidates_cjk, context_windows, proximity_evidence,
-    DetectorConfig,
+    DetectorConfig, build_person_identifying_index, candidates_cjk, context_windows,
+    proximity_evidence,
 };
 
 #[derive(Debug, Deserialize)]
@@ -59,8 +59,11 @@ fn zh_region_data() -> &'static ZhRegionData {
 fn region_detector() -> &'static DetectorConfig {
     static CELL: OnceLock<DetectorConfig> = OnceLock::new();
     CELL.get_or_init(|| {
-        let names: Vec<&'static str> =
-            zh_region_data().regions.iter().map(|r| r.0.as_str()).collect();
+        let names: Vec<&'static str> = zh_region_data()
+            .regions
+            .iter()
+            .map(|r| r.0.as_str())
+            .collect();
         DetectorConfig::new(&names, &REGION_CUE, "location")
     })
 }
@@ -107,8 +110,7 @@ static REGION_CUE: LazyLock<Regex> = LazyLock::new(|| {
 /// check is on the FOLLOWING char, so `浦东新区` (ends in 区) only scores
 /// W_REGION_STRUCT if it is itself followed by another structural head.
 const REGION_STRUCT_HEADS: &[char] = &[
-    '区', '市', '省', '路', '街', '号', '巷', '弄', '镇', '村', '县', '栋', '幢', '室', '座',
-    '楼',
+    '区', '市', '省', '路', '街', '号', '巷', '弄', '镇', '村', '县', '栋', '幢', '室', '座', '楼',
 ];
 
 /// Multi-char structural continuations (checked as a leading substring of the
@@ -406,7 +408,11 @@ mod tests {
     #[test]
     fn skips_region_without_evidence() {
         // 北京时间 / 北京大学 / 北京烤鸭 — region name present but no address cue.
-        for t in ["现在是北京时间晚上8点。", "他考上了北京大学。", "我想吃北京烤鸭。"] {
+        for t in [
+            "现在是北京时间晚上8点。",
+            "他考上了北京大学。",
+            "我想吃北京烤鸭。",
+        ] {
             let hits = detect_regions_zh(t, &[]);
             assert!(hits.is_empty(), "false positive on {t:?}: {hits:?}");
         }
@@ -494,7 +500,9 @@ mod tests {
         let url = pm("http://x.com", "url_token", 4, 16);
         let phone = pm("13812345678", "phone", 17, 28);
         assert!(
-            detect_regions_zh(t, &[url, phone]).iter().any(|h| h.text == "西湖区"),
+            detect_regions_zh(t, &[url, phone])
+                .iter()
+                .any(|h| h.text == "西湖区"),
             "phone must still corroborate region even when a url_token precedes it in the list"
         );
     }
@@ -624,8 +632,10 @@ mod tests {
     }
 
     fn spans(hits: &[crate::types::PatternMatch]) -> Vec<(String, usize, usize)> {
-        let mut v: Vec<(String, usize, usize)> =
-            hits.iter().map(|h| (h.text.clone(), h.start, h.end)).collect();
+        let mut v: Vec<(String, usize, usize)> = hits
+            .iter()
+            .map(|h| (h.text.clone(), h.start, h.end))
+            .collect();
         v.sort();
         v
     }
@@ -638,7 +648,15 @@ mod tests {
         // region-ish inputs: dense runs of gazetteer names and admin suffixes
         // (where absorption actually walks) sprinkled with cue chars and noise, so
         // the fuzz exercises real chains, elided parents, and fixed points.
-        let name_pool = ["市辖区", "上海市", "广东省", "海淀区", "浦东新区", "深圳市", "北京"];
+        let name_pool = [
+            "市辖区",
+            "上海市",
+            "广东省",
+            "海淀区",
+            "浦东新区",
+            "深圳市",
+            "北京",
+        ];
         let suffix_pool = ['市', '省', '区', '县', '旗', '州', '盟'];
         let noise_pool = ['住', '家', '的', '，', '。', 'x', '路', '号'];
 
@@ -663,7 +681,10 @@ mod tests {
             }
             let got = spans(&detect_regions_zh(&input, &[]));
             let want = spans(&detect_regions_zh_naive(&input, &[]));
-            assert_eq!(got, want, "memoised absorption diverged from naive on {input:?}");
+            assert_eq!(
+                got, want,
+                "memoised absorption diverged from naive on {input:?}"
+            );
         }
     }
 

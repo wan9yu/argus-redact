@@ -65,16 +65,42 @@ const DEFAULT_LEXICON_CONF_MIN: usize = 3;
 static PERSON_IDENTIFYING_PII: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     [
         // names / contacts
-        "person", "email", "phone", "wechat", "qq",
+        "person",
+        "email",
+        "phone",
+        "wechat",
+        "qq",
         // national / personal IDs
-        "id_number", "hk_id", "tw_id", "macau_id", "taiwan_arc", "ssn",
-        "aadhaar", "pan", "cpf", "nino", "nhs_number", "tax_id", "my_number", "rrn",
+        "id_number",
+        "hk_id",
+        "tw_id",
+        "macau_id",
+        "taiwan_arc",
+        "ssn",
+        "aadhaar",
+        "pan",
+        "cpf",
+        "nino",
+        "nhs_number",
+        "tax_id",
+        "my_number",
+        "rrn",
         // personal-financial
-        "bank_card", "credit_card", "iban",
+        "bank_card",
+        "credit_card",
+        "iban",
         // travel / border docs
-        "passport", "us_passport", "eep", "hrp",
+        "passport",
+        "us_passport",
+        "eep",
+        "hrp",
         // other personal anchors (incl. personal-location identifiers)
-        "address", "postcode", "license_plate", "military_id", "social_security", "housing_fund",
+        "address",
+        "postcode",
+        "license_plate",
+        "military_id",
+        "social_security",
+        "housing_fund",
         "date_of_birth",
     ]
     .into_iter()
@@ -108,8 +134,7 @@ impl DetectorConfig {
         // membership, so the lexicon needs no ordering — only a membership set, a
         // first-char prefilter set, and the max char length.
         let name_set: HashSet<&'static str> = lexicon.iter().copied().collect();
-        let first_chars: HashSet<char> =
-            lexicon.iter().filter_map(|n| n.chars().next()).collect();
+        let first_chars: HashSet<char> = lexicon.iter().filter_map(|n| n.chars().next()).collect();
         let max_len = lexicon.iter().map(|n| n.chars().count()).max().unwrap_or(0);
         Self {
             name_set,
@@ -152,8 +177,11 @@ impl DetectorConfig {
         let data: Lexicon = ron::from_str(ron_src).unwrap_or_else(|e| {
             panic!("evidence_detector: RON lexicon parse error for type '{type_}': {e}")
         });
-        let lexicon: Vec<&'static str> =
-            data.terms.into_iter().map(|s| &*Box::leak(s.into_boxed_str())).collect();
+        let lexicon: Vec<&'static str> = data
+            .terms
+            .into_iter()
+            .map(|s| &*Box::leak(s.into_boxed_str()))
+            .collect();
         Self::new(&lexicon, cue, type_)
     }
 }
@@ -167,10 +195,7 @@ pub struct Lexicon {
 /// substring lookup against `name_set`. Chinese has no word delimiters, so a
 /// substring scan is correct here. Also reused by `regions::detect_regions_zh`,
 /// whose gazetteer scan is this exact algorithm (single source).
-pub(crate) fn candidates_cjk(
-    chars: &[char],
-    cfg: &DetectorConfig,
-) -> Vec<(String, usize, usize)> {
+pub(crate) fn candidates_cjk(chars: &[char], cfg: &DetectorConfig) -> Vec<(String, usize, usize)> {
     let n = chars.len();
     let mut out = Vec::new();
     let mut i = 0;
@@ -245,16 +270,30 @@ impl ProximityIndex {
             #[cfg(test)]
             PROX_PROBES.with(|c| c.set(c.get() + 1));
             if gate(pii) {
-                entries.push(ProxEntry { start: pii.start, end: pii.end, orig_idx });
+                entries.push(ProxEntry {
+                    start: pii.start,
+                    end: pii.end,
+                    orig_idx,
+                });
             }
         }
-        let mut by_end: Vec<(usize, usize)> =
-            entries.iter().enumerate().map(|(i, e)| (e.end, i)).collect();
+        let mut by_end: Vec<(usize, usize)> = entries
+            .iter()
+            .enumerate()
+            .map(|(i, e)| (e.end, i))
+            .collect();
         by_end.sort_unstable();
-        let mut by_start: Vec<(usize, usize)> =
-            entries.iter().enumerate().map(|(i, e)| (e.start, i)).collect();
+        let mut by_start: Vec<(usize, usize)> = entries
+            .iter()
+            .enumerate()
+            .map(|(i, e)| (e.start, i))
+            .collect();
         by_start.sort_unstable();
-        Self { entries, by_end, by_start }
+        Self {
+            entries,
+            by_end,
+            by_start,
+        }
     }
 }
 
@@ -449,8 +488,8 @@ pub fn detect_with(
     for (name, start, end) in candidates_cjk(&chars, cfg) {
         let (before, after) = context_windows(&chars, start, end, cfg.window);
 
-        let cue_hit = cfg.cue.is_match(&before).unwrap_or(false)
-            || cfg.cue.is_match(&after).unwrap_or(false);
+        let cue_hit =
+            cfg.cue.is_match(&before).unwrap_or(false) || cfg.cue.is_match(&after).unwrap_or(false);
 
         let mut evidence = 0.0_f64;
         if cue_hit {
@@ -502,8 +541,12 @@ mod tests {
 
     fn pm(text: &str, type_: &str, start: usize, end: usize) -> crate::types::PatternMatch {
         crate::types::PatternMatch {
-            text: text.to_string(), type_: type_.to_string(),
-            start, end, confidence: 1.0, layer: 0,
+            text: text.to_string(),
+            type_: type_.to_string(),
+            start,
+            end,
+            confidence: 1.0,
+            layer: 0,
         }
     }
 
@@ -514,14 +557,21 @@ mod tests {
         let hit = hits.iter().find(|h| h.text == "攀岩" && h.type_ == "hobby");
         assert!(hit.is_some(), "{hits:?}");
         // Pin the per-signal weight: cue only (2-char, no lexicon weight) ⇒ 0.6.
-        assert!((hit.unwrap().confidence - 0.6).abs() < 1e-9, "cue-only confidence {:?}", hit);
+        assert!(
+            (hit.unwrap().confidence - 0.6).abs() < 1e-9,
+            "cue-only confidence {:?}",
+            hit
+        );
     }
 
     #[test]
     fn cue_after_candidate_fires() {
         // The cue regex matches the AFTER window too (OR over before/after).
         let hits = detect_with("攀岩是我的爱好。", &[], test_cfg());
-        assert!(hits.iter().any(|h| h.text == "攀岩"), "after-side cue: {hits:?}");
+        assert!(
+            hits.iter().any(|h| h.text == "攀岩"),
+            "after-side cue: {hits:?}"
+        );
     }
 
     #[test]
@@ -536,7 +586,10 @@ mod tests {
         // PRECISION: a known multi-char term with NO cue / NO PII must NOT fire on
         // mere lexicon presence (0.3 < 0.5) — a general statement, not personal.
         let hits = detect_with("马拉松是一项运动。", &[], test_cfg());
-        assert!(hits.is_empty(), "bare multi-char term must not fire: {hits:?}");
+        assert!(
+            hits.is_empty(),
+            "bare multi-char term must not fire: {hits:?}"
+        );
     }
 
     #[test]
@@ -547,7 +600,11 @@ mod tests {
         let hit = hits.iter().find(|h| h.text == "马拉松");
         assert!(hit.is_some(), "{hits:?}");
         // Pin the combined weight: lexicon 0.3 + proximity 0.3 ⇒ exactly 0.6.
-        assert!((hit.unwrap().confidence - 0.6).abs() < 1e-9, "lexicon+prox confidence {:?}", hit);
+        assert!(
+            (hit.unwrap().confidence - 0.6).abs() < 1e-9,
+            "lexicon+prox confidence {:?}",
+            hit
+        );
     }
 
     #[test]
@@ -555,7 +612,10 @@ mod tests {
         // Proximity min() also covers PII AFTER the candidate (pii.start vs end arm).
         let pii = vec![pm("13800138000", "phone", 4, 15)];
         let hits = detect_with("马拉松 13800138000", &pii, test_cfg());
-        assert!(hits.iter().any(|h| h.text == "马拉松"), "after-side PII: {hits:?}");
+        assert!(
+            hits.iter().any(|h| h.text == "马拉松"),
+            "after-side PII: {hits:?}"
+        );
     }
 
     #[test]
@@ -564,7 +624,10 @@ mod tests {
         // gets only proximity 0.3 < 0.5 → skip. Proximity corroborates, not fires.
         let pii = vec![pm("13800138000", "phone", 0, 11)];
         let hits = detect_with("13800138000 攀岩", &pii, test_cfg());
-        assert!(hits.is_empty(), "short term + proximity-only must not fire: {hits:?}");
+        assert!(
+            hits.is_empty(),
+            "short term + proximity-only must not fire: {hits:?}"
+        );
     }
 
     #[test]
@@ -573,7 +636,10 @@ mod tests {
         // 0.3 (proximity excluded) < 0.5 → skip.
         let sr = vec![pm("我", "self_reference", 0, 1)];
         let hits = detect_with("我旁边有马拉松", &sr, test_cfg());
-        assert!(hits.is_empty(), "self_reference must not corroborate: {hits:?}");
+        assert!(
+            hits.is_empty(),
+            "self_reference must not corroborate: {hits:?}"
+        );
     }
 
     #[test]
@@ -584,7 +650,10 @@ mod tests {
         // to the allowlist would fail here.
         let org = vec![pm("华为公司", "organization", 0, 4)];
         let hits = detect_with("华为公司旁边有马拉松", &org, test_cfg());
-        assert!(hits.is_empty(), "organization must not corroborate: {hits:?}");
+        assert!(
+            hits.is_empty(),
+            "organization must not corroborate: {hits:?}"
+        );
     }
 
     #[test]
@@ -607,27 +676,81 @@ mod tests {
     fn is_person_identifying_allowlist() {
         // Person-identifying types corroborate (representative across categories).
         for t in [
-            "person", "email", "phone", "wechat", "qq",
-            "id_number", "hk_id", "tw_id", "macau_id", "taiwan_arc", "ssn",
-            "aadhaar", "pan", "cpf", "nino", "nhs_number", "tax_id", "my_number", "rrn",
-            "bank_card", "credit_card", "iban",
-            "passport", "us_passport", "eep", "hrp",
-            "address", "postcode", "license_plate", "military_id", "social_security", "housing_fund",
+            "person",
+            "email",
+            "phone",
+            "wechat",
+            "qq",
+            "id_number",
+            "hk_id",
+            "tw_id",
+            "macau_id",
+            "taiwan_arc",
+            "ssn",
+            "aadhaar",
+            "pan",
+            "cpf",
+            "nino",
+            "nhs_number",
+            "tax_id",
+            "my_number",
+            "rrn",
+            "bank_card",
+            "credit_card",
+            "iban",
+            "passport",
+            "us_passport",
+            "eep",
+            "hrp",
+            "address",
+            "postcode",
+            "license_plate",
+            "military_id",
+            "social_security",
+            "housing_fund",
             "date_of_birth",
         ] {
-            assert!(is_person_identifying(t), "{t} must be a person-identifying corroborator");
+            assert!(
+                is_person_identifying(t),
+                "{t} must be a person-identifying corroborator"
+            );
         }
         // Technical / org-context / weak / sensitive / candidate types do NOT corroborate.
         for t in [
-            "url_token", "ip_address", "mac_address", "jwt", "ssh_private_key",
-            "openai_api_key", "anthropic_api_key", "aws_access_key", "github_token", "imei",
-            "organization", "workplace", "school", "credit_code", "cnpj",
-            "age", "gender",
-            "medical", "biometric", "ethnicity", "political", "religion",
-            "sexual_orientation", "financial", "criminal_record",
-            "location", "job_title", "hobby", "self_reference",
+            "url_token",
+            "ip_address",
+            "mac_address",
+            "jwt",
+            "ssh_private_key",
+            "openai_api_key",
+            "anthropic_api_key",
+            "aws_access_key",
+            "github_token",
+            "imei",
+            "organization",
+            "workplace",
+            "school",
+            "credit_code",
+            "cnpj",
+            "age",
+            "gender",
+            "medical",
+            "biometric",
+            "ethnicity",
+            "political",
+            "religion",
+            "sexual_orientation",
+            "financial",
+            "criminal_record",
+            "location",
+            "job_title",
+            "hobby",
+            "self_reference",
         ] {
-            assert!(!is_person_identifying(t), "{t} must NOT corroborate an evidence-gated candidate");
+            assert!(
+                !is_person_identifying(t),
+                "{t} must NOT corroborate an evidence-gated candidate"
+            );
         }
     }
 
@@ -764,10 +887,13 @@ mod tests {
                 let want =
                     proximity_evidence_naive_indexed(cstart, cend, pii.iter(), &buckets, gate);
                 assert_eq!(
-                    got, want,
+                    got,
+                    want,
                     "indexed diverged from naive: cand=({cstart},{cend}) buckets={buckets:?} \
                      gate={use_gate} pii={:?}",
-                    pii.iter().map(|p| (p.type_.as_str(), p.start, p.end)).collect::<Vec<_>>()
+                    pii.iter()
+                        .map(|p| (p.type_.as_str(), p.start, p.end))
+                        .collect::<Vec<_>>()
                 );
             }
         }
@@ -787,7 +913,9 @@ mod tests {
     /// entities. Returns the proximity operation count for one detector run.
     fn prox_probes_conditions(k: usize) -> u64 {
         let input = "糖尿病".repeat(k);
-        let pii: Vec<PatternMatch> = (0..k).map(|i| pm("糖", "medical", i * 3, i * 3 + 3)).collect();
+        let pii: Vec<PatternMatch> = (0..k)
+            .map(|i| pm("糖", "medical", i * 3, i * 3 + 3))
+            .collect();
         PROX_PROBES.with(|c| c.set(0));
         let _ = detect_with(&input, &pii, count_cfg());
         PROX_PROBES.with(|c| c.get())
@@ -795,7 +923,9 @@ mod tests {
 
     fn prox_probes_conditions_naive(k: usize) -> u64 {
         let input = "糖尿病".repeat(k);
-        let pii: Vec<PatternMatch> = (0..k).map(|i| pm("糖", "medical", i * 3, i * 3 + 3)).collect();
+        let pii: Vec<PatternMatch> = (0..k)
+            .map(|i| pm("糖", "medical", i * 3, i * 3 + 3))
+            .collect();
         PROX_PROBES.with(|c| c.set(0));
         let _ = detect_with_naive(&input, &pii, count_cfg());
         PROX_PROBES.with(|c| c.get())

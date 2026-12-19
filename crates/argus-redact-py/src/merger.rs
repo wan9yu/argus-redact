@@ -2,15 +2,18 @@ use pyo3::prelude::*;
 
 use crate::types::PyPatternMatch;
 use argus_redact_core::{
-    merge_entities as core_merge, merge_entities_with_text as core_merge_with_text,
-    PatternMatch as CorePM,
+    PatternMatch as CorePM, merge_entities as core_merge,
+    merge_entities_with_text as core_merge_with_text,
 };
 
 /// Deduplicate overlapping entity spans. Longer spans win; same length → higher confidence wins.
 #[pyfunction]
 pub fn merge_entities(entities: Vec<PyPatternMatch>) -> Vec<PyPatternMatch> {
     let core: Vec<CorePM> = entities.iter().map(CorePM::from).collect();
-    core_merge(core).into_iter().map(PyPatternMatch::from).collect()
+    core_merge(core)
+        .into_iter()
+        .map(PyPatternMatch::from)
+        .collect()
 }
 
 /// Priority-aware merge: `self_reference` spans win overlaps and split the loser

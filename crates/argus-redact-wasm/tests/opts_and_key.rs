@@ -17,11 +17,11 @@
 //! F2) — a Rust-side `serde_wasm_bindgen` roundtrip would mask the Map-vs-object
 //! bug, so these go through `js_sys::JSON` / `js_sys::Reflect` directly.
 
-use js_sys::{Object, Reflect, JSON};
+use js_sys::{JSON, Object, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_test::*;
 
-use argus_redact_wasm::{redact, restore, StreamingRedactor};
+use argus_redact_wasm::{StreamingRedactor, redact, restore};
 
 /// Build a plain JS opts object field-by-field (exactly what a JS caller passes),
 /// so no serde layer hides a typo'd key behind name resolution.
@@ -179,12 +179,18 @@ fn valid_opts_keys_accepted_one_shot() {
     ]);
     let out = redact("Contact Alice Johnson.", opts).expect("valid opts must succeed");
     // It is a real result object with a `text` field.
-    assert!(out.is_object(), "redact must return an object for valid opts");
+    assert!(
+        out.is_object(),
+        "redact must return an object for valid opts"
+    );
     let text = Reflect::get(&out, &JsValue::from_str("text"))
         .unwrap()
         .as_string()
         .unwrap();
-    assert!(!text.contains("Alice Johnson"), "the name should have been redacted");
+    assert!(
+        !text.contains("Alice Johnson"),
+        "the name should have been redacted"
+    );
 }
 
 // ── F2: unknown opts key is rejected (streaming constructor) ──────────────────

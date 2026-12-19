@@ -9,8 +9,8 @@ use std::collections::HashSet;
 /// Circled digit characters ①..⑳ (U+2460..U+2473).
 /// 20 entries, matching `_CIRCLED_DIGITS` in replacer.py.
 const CIRCLED_DIGITS: &[char] = &[
-    '①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯',
-    '⑰', '⑱', '⑲', '⑳',
+    '①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲',
+    '⑳',
 ];
 
 /// Upper bound for the numeric collision suffix loop (exclusive).
@@ -132,25 +132,24 @@ pub fn mask_name(value: &str) -> String {
 pub fn mask_landline(value: &str) -> String {
     let chars: Vec<char> = value.chars().collect();
 
-    let (area_chars, number_chars): (Vec<char>, Vec<char>) = if let Some(dash_pos) =
-        chars.iter().position(|&c| c == '-')
-    {
-        // Split at the dash (inclusive)
-        let area = chars[..=dash_pos].to_vec();
-        let number = chars[dash_pos + 1..].to_vec();
-        (area, number)
-    } else if !chars.is_empty() && chars[0] == '0' {
-        // Guess area code length from second digit
-        let area_len = if chars.len() > 1 && (chars[1] == '1' || chars[1] == '2') {
-            3usize
+    let (area_chars, number_chars): (Vec<char>, Vec<char>) =
+        if let Some(dash_pos) = chars.iter().position(|&c| c == '-') {
+            // Split at the dash (inclusive)
+            let area = chars[..=dash_pos].to_vec();
+            let number = chars[dash_pos + 1..].to_vec();
+            (area, number)
+        } else if !chars.is_empty() && chars[0] == '0' {
+            // Guess area code length from second digit
+            let area_len = if chars.len() > 1 && (chars[1] == '1' || chars[1] == '2') {
+                3usize
+            } else {
+                4usize
+            };
+            let split = area_len.min(chars.len());
+            (chars[..split].to_vec(), chars[split..].to_vec())
         } else {
-            4usize
+            (vec![], chars.clone())
         };
-        let split = area_len.min(chars.len());
-        (chars[..split].to_vec(), chars[split..].to_vec())
-    } else {
-        (vec![], chars.clone())
-    };
 
     let area: String = area_chars.iter().collect();
     let number = number_chars;
@@ -401,7 +400,10 @@ mod tests {
             used.insert(format!("X({})", i));
         }
         let out = resolve_collision("X", &used);
-        assert!(out.is_err(), "saturated resolve_collision must return Err, got {out:?}");
+        assert!(
+            out.is_err(),
+            "saturated resolve_collision must return Err, got {out:?}"
+        );
         assert!(out.unwrap_err().contains("too many collisions"));
     }
 }

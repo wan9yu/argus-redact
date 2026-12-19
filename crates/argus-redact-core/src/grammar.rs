@@ -7,7 +7,16 @@ use std::sync::LazyLock;
 
 /// First-person pronouns that trigger grammar normalization.
 pub const SELF_REF_PRONOUNS: &[&str] = &[
-    "I", "me", "my", "mine", "myself", "we", "us", "our", "ours", "ourselves",
+    "I",
+    "me",
+    "my",
+    "mine",
+    "myself",
+    "we",
+    "us",
+    "our",
+    "ours",
+    "ourselves",
 ];
 
 /// Returns `true` if `v` is a self-referential English pronoun.
