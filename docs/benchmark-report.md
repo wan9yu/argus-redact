@@ -324,11 +324,12 @@ other tools. argus's own `fast`-mode latency/throughput is in §4.)
 - `U_realistic`: downstream LLM usability (LLM produced an on-task response, judged 0–1 by maintainer)
 - `L_match`: language of LLM output matches input (yes/no)
 
-**Recipe to populate** (anyone with Poe access can refresh):
-```bash
-POE_API_KEY=... pytest tests/benchmark/test_prvl_v0_5_x.py::TestPRvLv0_5xBaselineRun -v -s -m semantic
-# Hand-score U_realistic; commit numbers to tests/benchmark/fixtures/prvl_v0_5_x_baseline.json
-```
+**Recipe to populate** (manual procedure — the LLM run is not an automated test;
+`tests/benchmark/test_prvl_v0_5_x.py` validates the committed fixture shape offline):
+1. Run the four scenarios against the three models with your own LLM API access
+   (the scenario definitions and field semantics are in the module docstring).
+2. Hand-score `U_realistic`; commit numbers to
+   `tests/benchmark/fixtures/prvl_v0_5_x_baseline.json`.
 
 **Performance check** (v0.5.4 restore cache, **Python fallback path only**):
 
@@ -341,6 +342,45 @@ Python fallback, 1000 restore() calls on 100-entry key dict:
 ```
 
 Streaming hot path (`StreamingRestorer.feed` × N sentences) is the primary beneficiary on the Python path — its key dict is stable across the session, so cache hit rate ≈ 1.
+
+---
+
+## 6a. PRvL supplementary run — free-tier models (opencode-go, 2026-12-19)
+
+**Status:** supplementary, self-authored and self-run; **not** a frontier-model
+replacement for the v0.7.16 matrix in `docs/prvl-standard.md`. It exists to
+show the runner is not tied to one provider and that it can be reproduced with
+zero-cost models. Raw snapshot (216 rows, `api_errors: 0`, no LLM judge):
+`tests/benchmark/results/prvl_multi_0.8.23_opencode-go-free_2026-12-19.json`.
+
+Setup: the same 24 cases / 3 profiles (`default` / `pseudonym` / `realistic`)
+× 3 zero-cost opencode-go models (`beam-contributor`,
+`iceman-contributor-free` via `/chat/completions`; `subq-savant-1.4-free` via
+`/responses`), fixed salt, `temperature=0`, one run. Models pooled across the 3
+profiles (n=72 each; 126 PII instances per model):
+
+| Model | Leak | Reversibility | Utility (completed) | Refusal rate |
+|---|---:|:---:|:---:|:---:|
+| Beam-Contributor | 0/126 | 62.0% | 90.3% | 4.2% |
+| Iceman-Contributor-Free | 0/126 | 64.1% | 75.0% | 4.2% |
+| SubQ-Savant-1.4-Free | 0/126 | 82.9% | 73.6% | 22.2% |
+
+Reproduce (key from env only; never committed):
+
+```bash
+export OPENCODE_GO_API_KEY=...
+python -m tests.benchmark.prvl_multi_eval --provider opencode-go \
+  --out tests/benchmark/results/prvl_multi_0.8.23_opencode-go-free_2026-12-19.json
+```
+
+**Caveats:** these are zero-cost/contributor models, not frontier models, so
+the numbers are not comparable to the v0.7.16 table; no LLM-judge utility was
+run; n = 24 cases / 42 PII instances per model/profile; a single run on
+2026-12-19; the provider's free-model catalog and pricing may change (run
+`--list-providers` / `--dry-run` to see the configured ids). Reversibility uses
+the operator-held key locally (`restore(..., guard=False)` — no anchor prompt).
+The 0.7.16 frontier run's 3 API-error rows were excluded from denominators and
+are annotated in `docs/prvl-standard.md`; raw errors remain in that snapshot.
 
 ---
 

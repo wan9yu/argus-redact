@@ -8,13 +8,10 @@ Quantifies LLM Reversibility (R), Usability (U), Language preservation (L) for:
 
 Each scenario × 3 LLMs (GPT-4o / Claude / Gemini) = 12 baseline data points.
 
-LLM-driven tests are gated on the POE_API_KEY environment variable (sync with
-``test_prvl_multi_llm.py``). Run locally:
-    POE_API_KEY=... pytest tests/benchmark/test_prvl_v0_5_x.py -v -s -m semantic
-
-Then commit the resulting numbers to
-``tests/benchmark/fixtures/prvl_v0_5_x_baseline.json`` and append a section
-to ``docs/benchmark-report.md``.
+LLM-driven scoring is a manual procedure (run the scenarios with an LLM API
+key, then write the numbers to ``tests/benchmark/fixtures/prvl_v0_5_x_baseline.json``
+and append a section to ``docs/benchmark-report.md``). The committed fixture is
+validated offline by this file (empty ``{}`` placeholder or full required fields).
 
 The committed JSON shape (see fixture file's leading comment line):
     {
@@ -32,16 +29,9 @@ The committed JSON shape (see fixture file's leading comment line):
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import pytest
-
-# LLM-gated marker matching test_prvl_multi_llm.py convention.
-_LLM_GATE = pytest.mark.skipif(
-    not os.environ.get("POE_API_KEY"),
-    reason="LLM-driven baseline; requires POE_API_KEY (see module docstring)",
-)
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "prvl_v0_5_x_baseline.json"
 
@@ -104,24 +94,3 @@ class TestPRvLv0_5xBaselineFixtureContract:
                 fields = set(data[key].keys())
                 expected = {"R_default", "R_realistic", "U_realistic", "L_match", "tested_at"}
                 assert expected <= fields, f"{key} missing fields: {expected - fields}"
-
-
-@_LLM_GATE
-@pytest.mark.semantic
-class TestPRvLv0_5xBaselineRun:
-    """Actual LLM round-trips. Skipped without POE_API_KEY.
-
-    The runner body is intentionally a manual procedure — see module docstring.
-    Parametrization is omitted to keep the collection clean; the maintainer
-    iterates SCENARIOS × LLMS by hand when running with API access.
-    """
-
-    def test_baseline_run_should_skip_with_manual_instructions(self):
-        # Implementation: for each (scenario, llm), call default redact +
-        # pseudonym-llm; send each downstream to the LLM via Poe API; restore
-        # both; compute R/U/L. Maintainer captures numbers into the fixture
-        # JSON + benchmark-report.md.
-        pytest.skip(
-            "Manual baseline run — call LLM, capture R/U/L, write to fixture. "
-            "See module docstring for the procedure."
-        )

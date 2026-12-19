@@ -229,12 +229,19 @@ pytest tests/benchmark/test_prvl.py -v -s
 # Through-LLM PRvL (requires Ollama)
 pytest tests/benchmark/test_prvl.py -v -s -m semantic
 
-# Multi-LLM PRvL (requires Poe API key)
+# Legacy per-case PRvL (requires Poe API key)
 export POE_API_KEY=your_key
 pytest tests/benchmark/test_prvl_multi_llm.py -v -s -m semantic
+
+# Configurable multi-model PRvL runner (OpenAI-compatible endpoints;
+# no key is read from files, only env / explicit args — see --list-providers)
+python -m tests.benchmark.prvl_multi_eval --list-providers
+export OPENROUTER_API_KEY=your_key       # or POE_API_KEY / OPENCODE_GO_API_KEY
+python -m tests.benchmark.prvl_multi_eval --provider openrouter
 ```
 
-Source code: `tests/benchmark/test_prvl.py`, `tests/benchmark/test_prvl_multi_llm.py`
+Source code: `tests/benchmark/test_prvl.py`, `tests/benchmark/prvl_multi_eval.py`,
+`tests/benchmark/llm_providers.py`, `tests/benchmark/test_prvl_multi_llm.py`
 
 ---
 
@@ -262,24 +269,33 @@ Setup: 24 task cases (42 PII instances per model/profile cell) × 3 profiles
 Claude-Opus-4.5, Gemini-2.5-Pro, GLM-4.6) via the Poe API. Privacy = leaked
 PII instances / total PII instances. Reversibility = fraction of instances
 `restore()` recovers, by task type. U-pragmatic = task quality 0.0–1.0
-judged by Claude-Opus-4.5, informational only.
+judged by GPT-5, informational only.
+
+Three of the 288 calls failed at the provider layer (SSL EOF) and were excluded
+from every denominator: GPT-5/`default`, Gemini-2.5-Pro/`pseudonym`, and
+GLM-4.6/`realistic` each have one fewer measured case, so their denominators are
+40, 41, and 41 PII instances instead of 42 (marked `*` below). The raw error rows
+are retained in `prvl_multi_0.7.16.json`; `aggregate` was recomputed on
+2026-12-19 by `tests/benchmark/recompute_prvl_tables.py` (`api_errors: 3`).
 
 #### Privacy (P)
 
 | Profile | Model | Leaked / Total | P | Grade |
 |---|---|:---:|:---:|:---:|
-| `default` | GPT-5 | 0/42 | 100% | Gold |
+| `default` | GPT-5 | 0/40* | 100% | Gold |
 | `default` | Claude-Opus-4.5 | 0/42 | 100% | Gold |
 | `default` | Gemini-2.5-Pro | 0/42 | 100% | Gold |
 | `default` | GLM-4.6 | 0/42 | 100% | Gold |
 | `pseudonym` | GPT-5 | 0/42 | 100% | Gold |
-| `pseudonym` | Gemini-2.5-Pro | 0/42 | 100% | Gold |
+| `pseudonym` | Gemini-2.5-Pro | 0/41* | 100% | Gold |
 | `pseudonym` | Claude-Opus-4.5 | 1/42 | 97.6% | Bronze |
 | `pseudonym` | GLM-4.6 | 1/42 | 97.6% | Bronze |
 | `realistic` | GPT-5 | 0/42 | 100% | Gold |
 | `realistic` | Gemini-2.5-Pro | 0/42 | 100% | Gold |
-| `realistic` | GLM-4.6 | 0/42 | 100% | Gold |
+| `realistic` | GLM-4.6 | 0/41* | 100% | Gold |
 | `realistic` | Claude-Opus-4.5 | 1/42 | 97.6% | Bronze |
+
+\* One API-error row was excluded from this cell's denominator (valid measured PII: 40 or 41, not 42).
 
 **Finding — reversible profiles leak a medical-condition mention on some
 models:** both leaks are the same failure mode — a Chinese medical-condition
@@ -287,8 +303,10 @@ phrase (糖尿病 / 2型糖尿病, "diabetes" / "type 2 diabetes") that the reda
 text pseudonymizes or fakes reappears verbatim in the model's advice
 response. Claude-Opus-4.5 shows this under both `pseudonym` and `realistic`;
 GLM-4.6 shows it under `pseudonym` only. GPT-5 and Gemini-2.5-Pro show no
-leak in any profile in this run. `default` — which removes rather than
-pseudonymizes/fakes this category — leaked nothing across all four models.
+leak in any profile on measured rows in this run. `default` — which removes
+rather than pseudonymizes/fakes this category — leaked nothing on all
+successfully returned rows across all four models; one GPT-5/`default` call
+failed at the API layer and was excluded (see caveats).
 For maximum P with Claude-Opus-4.5 or GLM-4.6 downstream, prefer `default`.
 
 #### Reversibility (R) by task type (informational)
@@ -298,15 +316,16 @@ varies by profile too:
 
 | Task type | `default` | `pseudonym` | `realistic` |
 |---|:---:|:---:|:---:|
-| reference | 80% | 89% | 79% |
-| extract | 59% | 78% | 61% |
-| creative | 39% | 69% | 53% |
+| reference | 82% | 89% | 79% |
+| extract | 59% | 78% | 63% |
+| creative | 39% | 71% | 53% |
 
-**Read:** R stays task-dependent as in prior runs — reference tasks restore
-best, creative tasks worst — but the reversible profiles (`pseudonym`,
-`realistic`) lift R over `default` on every task type, since they preserve a
-type-consistent surface form the model can echo back, at the small P cost
-above.
+*Recomputed with the 3 API-error rows excluded; see caveats.*
+
+**Read:** R stays task-dependent — reference tasks restore best, creative tasks
+worst — and `pseudonym` lifts R over `default` on every task type; `realistic`
+does so on extract and creative, since the reversible profiles preserve a
+type-consistent surface form the model can echo back, at the small P cost above.
 
 #### U-pragmatic (LLM-judged task quality, informational)
 
@@ -331,25 +350,37 @@ scores the highest U-pragmatic on 3 of 4 models.
 
 ### Overall Grade
 
-- **`default` profile: Gold** across all 4 frontier LLMs — 0 leaked
-  instances. This is the profile behind the README's PRvL-Gold rating.
+- **`default` profile: Gold** across all 4 frontier LLMs — 0 leaked instances
+  on all measured rows (one GPT-5/`default` API-error row excluded; see
+  caveats). This is the profile behind the README's PRvL-Gold rating.
 - **`pseudonym` profile: Gold on GPT-5 + Gemini-2.5-Pro, Bronze on
-  Claude-Opus-4.5 + GLM-4.6** (1 leaked instance of 42 each).
+  Claude-Opus-4.5 + GLM-4.6** (1 leaked instance of 42 each; Gemini-2.5-Pro's
+  denominator is 41 measured instances after one API-error row).
 - **`realistic` profile: Gold on GPT-5, Gemini-2.5-Pro, GLM-4.6; Bronze on
-  Claude-Opus-4.5** (1 leaked instance of 42).
+  Claude-Opus-4.5** (1 leaked instance of 42; GLM-4.6's denominator is 41
+  measured instances after one API-error row).
 
 ### Caveats specific to this run
 
 - Self-authored suite, self-run — not an independent or third-party audit.
-  Reproduce with
-  `POE_API_KEY=... pytest tests/benchmark/test_prvl_multi_llm.py -v -s -m semantic`;
+  The canonical runner is
+  `python -m tests.benchmark.prvl_multi_eval --provider poe --judge`
+  (see `tests/benchmark/README.md` for configurable providers/models);
   raw data in `tests/benchmark/results/prvl_multi_0.7.16.json`.
+- **API-error rows:** 3 of 288 calls failed at the provider layer (SSL EOF) in
+  the original run (GPT-5/`default`, Gemini-2.5-Pro/`pseudonym`, GLM-4.6/
+  `realistic`). They are excluded from all denominators and were not re-run;
+  the affected cells report 0/40*, 0/41*, 0/41* measured PII instances. Raw
+  error rows remain in the snapshot; `aggregate` was recomputed on 2026-12-19
+  by `tests/benchmark/recompute_prvl_tables.py` (`api_errors: 3`).
+- **Free-model supplementary run:** a 2026-12-19 `opencode-go` zero-cost-model
+  run is reported in `docs/benchmark-report.md`; it is not a frontier-model
+  comparison and is not part of the 0.7.16 matrix above.
 - n = 24 task cases (42 PII instances) per model/profile cell. A single
   leaked instance moves a cell from Gold to Bronze — a small-n sensitivity,
   not necessarily a stable trend.
-- LLM-as-judge bias: Claude-Opus-4.5 judges U-pragmatic, including its own
-  outputs, which can introduce self-preference. Cross-judge validation
-  remains on the roadmap.
+- LLM-as-judge bias: GPT-5 judges U-pragmatic, including its own outputs, which
+  can introduce self-preference. Cross-judge validation remains on the roadmap.
 - A reference suite is not a guarantee against adversarial input — see the
   P axis definition above and the README's "North Star" table.
 

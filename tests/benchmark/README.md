@@ -48,6 +48,62 @@ python -m tests.benchmark nemotron --mode fast --limit 1000 --save tests/benchma
 ./build.sh bench en 500
 ```
 
+## LLM-backed benchmarks: provider & model configuration
+
+PRvL's multi-model runner (`tests/benchmark/prvl_multi_eval.py`) uses a shared
+provider/model layer (`tests/benchmark/llm_providers.py`). API keys are read
+only from environment variables (or explicit Python arguments) — never from
+dotfiles or auth files — and are never written to snapshots.
+
+Built-in presets:
+
+| Provider | Base URL | Key env | Default models |
+|---|---|---|---|
+| `openrouter` (default) | `https://openrouter.ai/api/v1` | `OPENROUTER_API_KEY` | GPT-5, Claude-Opus-4.5, Gemini-2.5-Pro, GLM-4.5 |
+| `poe` | `https://api.poe.com/v1` | `POE_API_KEY` | GPT-5, Claude-Opus-4.5, Gemini-2.5-Pro, GLM-4.6 |
+| `opencode-go` | `https://opencode.ai/inference/go/openai/v1` | `OPENCODE_GO_API_KEY` | Beam-Contributor, Iceman-Contributor-Free, SubQ-Savant-1.4-Free (zero-cost in the provider catalog on 2026-12-19; SubQ uses `/responses`; the required `x-opencode-session` header is generated per run) |
+
+Discover and inspect the resolved configuration without making requests:
+
+```bash
+python -m tests.benchmark.prvl_multi_eval --list-providers
+python -m tests.benchmark.prvl_multi_eval --provider opencode-go --dry-run
+python -m tests.benchmark.prvl_multi_eval --provider opencode-go --models Beam-Contributor
+```
+
+`--models` accepts preset labels, raw model ids, or `Label=model-id` pairs.
+
+Any OpenAI-compatible endpoint (chat completions or Responses API):
+
+```bash
+export MY_LLM_KEY=...
+python -m tests.benchmark.prvl_multi_eval \
+  --provider custom \
+  --base-url https://example.test/v1 \
+  --api-key-env MY_LLM_KEY \
+  --models "My-Model=model-a,My-Reasoner=model-b"
+```
+
+Per-model API style (`openai-chat` / `openai-responses`), extra headers, a
+session header, default models, or a judge model go in a JSON config passed with
+`--config bench.json` (schema in the `llm_providers.py` module docstring;
+precedence: CLI > config > `ARGUS_BENCH_*` env conveniences > built-in preset).
+`--provider opencode-go` uses the free-model preset shown above; `opencode-go`
+has no default judge, so `--judge` requires `--judge-model` (fail-fast before
+any API call).
+
+Failure handling: a missing API key exits 2; per-call HTTP failures are recorded
+as explicit error rows (`privacy` / `reversibility` / `utility` = `null`,
+`completion="error"`) and excluded from every aggregate denominator
+(`aggregate[group].n` = valid rows, `.errors` = excluded rows; top-level
+`api_errors`). The CLI exits 1 when `api_errors > 0` unless
+`--allow-api-errors` is passed. `python -m tests.benchmark.recompute_prvl_tables
+<snapshot> [--write]` recomputes aggregates with that rule (used to correct the
+0.7.16 snapshot).
+
+The older `reid_eval.py` / `reid_*` benchmarks keep their own legacy provider
+table and are not wired to `llm_providers.py` yet.
+
 ## Architecture
 
 ```
