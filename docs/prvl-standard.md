@@ -269,7 +269,7 @@ Setup: 24 task cases (42 PII instances per model/profile cell) × 3 profiles
 Claude-Opus-4.5, Gemini-2.5-Pro, GLM-4.6) via the Poe API. Privacy = leaked
 PII instances / total PII instances. Reversibility = fraction of instances
 `restore()` recovers, by task type. U-pragmatic = task quality 0.0–1.0
-judged by GPT-5, informational only.
+judged by GPT-5 (the runner's Poe default judge), informational only.
 
 Three of the 288 calls failed at the provider layer (SSL EOF) and were excluded
 from every denominator: GPT-5/`default`, Gemini-2.5-Pro/`pseudonym`, and
@@ -379,8 +379,10 @@ scores the highest U-pragmatic on 3 of 4 models.
 - n = 24 task cases (42 PII instances) per model/profile cell. A single
   leaked instance moves a cell from Gold to Bronze — a small-n sensitivity,
   not necessarily a stable trend.
-- LLM-as-judge bias: GPT-5 judges U-pragmatic, including its own outputs, which
-  can introduce self-preference. Cross-judge validation remains on the roadmap.
+- LLM-as-judge bias: U-pragmatic was judged by GPT-5 (the runner's Poe default
+  judge; the snapshot records only `judge: true`), including its own outputs,
+  which can introduce self-preference. Cross-judge validation remains on the
+  roadmap.
 - A reference suite is not a guarantee against adversarial input — see the
   P axis definition above and the README's "North Star" table.
 

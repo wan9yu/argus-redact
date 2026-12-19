@@ -376,7 +376,9 @@ python -m tests.benchmark.prvl_multi_eval --provider opencode-go \
 **Caveats:** these are zero-cost/contributor models, not frontier models, so
 the numbers are not comparable to the v0.7.16 table; no LLM-judge utility was
 run; n = 24 cases / 42 PII instances per model/profile; a single run on
-2026-12-19; the provider's free-model catalog and pricing may change (run
+2026-12-19; 22 of 216 replies were HTTP-200 empty answers (Beam 4, Iceman 15,
+SubQ 3; scored U=0, R=0) and 16 of the 22 refusal rows echoed the redaction
+codes and scored R=1.0; the provider's free-model catalog and pricing may change (run
 `--list-providers` / `--dry-run` to see the configured ids). Reversibility uses
 the operator-held key locally (`restore(..., guard=False)` — no anchor prompt).
 The 0.7.16 frontier run's 3 API-error rows were excluded from denominators and
