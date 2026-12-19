@@ -83,8 +83,6 @@ def _adapter_langchain():
     injected = _injected(base._last_redacted, base.last_key, base.last_anchor)
 
     def call(text, *, strict=False, detailed=False):
-        if detailed:
-            pytest.skip("Pattern A has no per-call detailed=")
         restore_r = RestoreRunnable(base, strict=strict)
         return restore_r.invoke(text)
 
@@ -101,8 +99,6 @@ def _adapter_llamaindex():
     injected = _injected(base._last_redacted, base.last_key, base.last_anchor)
 
     def call(text, *, strict=False, detailed=False):
-        if detailed:
-            pytest.skip("Pattern A has no per-call detailed=")
         restore_t = RestoreTransform(base, strict=strict)
         return restore_t(text)
 
@@ -127,16 +123,6 @@ def _adapter_mcp():
     injected = _injected(_redacted, key, anchor)
 
     def call(text, *, strict=False, detailed=False):
-        if detailed:
-            # `detailed=` is a RETURN-SHAPE property (Pattern B's (text, {"security_events":
-            # [...]}) tuple). The MCP `restore` tool has no `detailed=` argument at all — it
-            # always serializes ONE JSON string, and opportunistically adds a
-            # `security_events` field to that same payload when events fired. There is no
-            # per-call toggle to skip here on; the shape is fixed by the protocol.
-            pytest.skip(
-                "mcp `restore` has no detailed= tool arg; its return type is always "
-                "one JSON string (with an optional security_events field), never a tuple"
-            )
         return asyncio.run(mcp_server.restore_text(text, key_token=token, strict=strict))
 
     return call, injected
@@ -199,13 +185,12 @@ def test_restore_should_fail_closed_when_strict_is_true(name):
 def test_detailed_events_should_be_h_only_when_reachable(name):
     """`detailed=` is real plumbing, not dead code: exercise it directly.
 
-    Where an adapter's return shape can carry structured events (presidio,
-    fastapi — Pattern B), the injected fixture must show H fired and P/S did
-    NOT: proof the nonce really did pass, not just that some
-    RestoreGuardError-shaped thing happened. Where it genuinely cannot
-    (langchain/llamaindex — Pattern A has no per-call detailed=; mcp — no
-    detailed= tool arg at all), the adapter's own skip fires for real, instead
-    of sitting unreached because no test ever set detailed=True.
+    Only Pattern B adapters whose return shape can carry structured events
+    (presidio, fastapi) are parametrized here: the injected fixture must show
+    H fired and P/S did NOT — proof the nonce really did pass, not just that
+    some RestoreGuardError-shaped thing happened. Pattern A
+    (langchain/llamaindex) and mcp have no per-call detailed= parameter, so
+    they are not parametrized here.
     """
     call, injected = ADAPTERS[name]()
     with warnings.catch_warnings():

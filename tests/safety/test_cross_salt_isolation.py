@@ -15,8 +15,9 @@ partially self-revealing by design. A salt-independent code is also the only for
 that survives the LLM round-trip (redact -> LLM -> restore the LLM's fresh reply),
 so the fix (LLM-compatible salt-keyed codes for masked strategies) is a core
 output-format change designed separately, not shoehorned into v0.7.9. The
-``xfail`` below pins the desired property and will surface (as ``xpass``) once
-that lands. See docs/security-model.md for the scoped guarantee.
+``xfail`` below pins the desired property; it is strict, so once the fix lands
+and the test passes, it fails (XPASS) and forces the marker's removal.
+See docs/security-model.md for the scoped guarantee.
 """
 
 import pytest

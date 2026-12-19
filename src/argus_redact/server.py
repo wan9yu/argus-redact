@@ -26,10 +26,6 @@ from argus_redact import __version__, restore
 from argus_redact._core_loader import _core
 from argus_redact.exceptions import SecurityWarning
 from argus_redact.glue.redact import _redact_impl as redact_impl
-
-# Re-exported so tests can patch the internal redact hook without touching
-# the private import name directly.
-__all__ = ["redact_impl"]
 from argus_redact.pure.restore import RestoreGuardError
 from argus_redact.pure.wire import common_report_fields, risk_payload
 

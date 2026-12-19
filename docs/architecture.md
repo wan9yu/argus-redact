@@ -178,7 +178,7 @@ After 1a runs, `produce_hints()` generates **cross-layer hints** that downstream
 
 Kinship vocabulary and command-mode triggers used by the hint producer are configured per language: all eight packs (`zh`, `en`, `ja`, `ko`, `de`, `uk`, `in`, `br`) keep a `lang/<code>/hints.py` module exposing `KINSHIP` / `KINSHIP_PREFIXES` / `COMMAND_PREFIXES` / `COMMAND_SUFFIXES` / `COMMAND_PATTERN(S)` constants. Production hints are produced in Rust (`_core.produce_hints_l1`) from `crates/argus-redact-core/data/hints.ron`; `pure/hints.py` aggregates the Python tables only as a parity-test oracle, and `tests/architecture/test_hints_data_parity.py` locks RON == Python == frozen fingerprints. Adding a language means adding `hints.py` and folding its pools into `hints.ron`, then re-freezing those fingerprints.
 
-Layer 1 has a private partial-detection variant `_detect_partial` (since v0.5.7) used by `StreamingRedactor` for cross-chunk entity boundaries. It accumulates input until a sentence boundary, then runs the full L1 pipeline on the completed prefix and carries the residual into the next call. See `docs/design-streaming-incremental.md`.
+Layer 1 has a private partial-detection helper module `glue/_detect_partial.py` (since v0.5.7) used by `StreamingRedactor` for cross-chunk entity boundaries (`_last_boundary_index` / `_context_cut`). It accumulates input until a sentence boundary, then runs the full L1 pipeline on the completed prefix and carries the residual into the next call. See `docs/design-streaming-incremental.md`.
 
 **Characteristics:**
 - 1a runs on the full text in one pass (compiled regex union), always confidence = 1.0

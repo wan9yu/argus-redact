@@ -123,7 +123,7 @@ class TestServerSurvivesAbort:
         from argus_redact import server as server_module
 
         monkeypatch.delenv("ARGUS_API_KEY", raising=False)
-        original_redact = server_module.redact_impl  # pyright: ignore[reportPrivateUsage]
+        original_redact = server_module.redact_impl
 
         def _aborting_scan(*args, **kwargs):
             # Simulate the core surfacing a cooperative abort from inside the worker
@@ -346,7 +346,7 @@ class TestCpuReclamationOnClientDisconnect:
                 server_module._run_scan(
                     request,
                     functools.partial(server_module.redact_impl),
-                    cancellable=True,  # pyright: ignore[reportPrivateUsage]
+                    cancellable=True,
                 )
             )
 
@@ -539,7 +539,7 @@ class TestCpuReclamationOnShutdown:
                     server_module._run_scan(
                         request,
                         functools.partial(server_module.redact_impl),
-                        cancellable=True,  # pyright: ignore[reportPrivateUsage]
+                        cancellable=True,
                     )
                 )
                 await _yield_until(entered.is_set)
@@ -589,7 +589,7 @@ class TestShutdownRegistryHygiene:
             result = await server_module._run_scan(
                 request,
                 functools.partial(server_module.redact_impl),
-                cancellable=True,  # pyright: ignore[reportPrivateUsage]
+                cancellable=True,
             )
             assert result == ("REDACTED", {})
             # The completed scan discarded its own token: registry empty after drain.

@@ -51,23 +51,6 @@ MODEL_GATED_MARKER_EXPR = "ner or semantic or slow"
 # Keep this rare and explicit -- an entry here silences a real gap, so it is
 # never a blanket pattern. (Model-gated tests do not belong here; the marker
 # collection above covers them without hand maintenance.)
-_ADVERSARIAL_NO_COUNT = (
-    "false-positive / near-miss corpus entries carry no expected_pii_count, so the "
-    "count assertion skips them; they are still exercised by the no-crash and "
-    "roundtrip cases in the same parametrized class"
-)
-_REALISTIC_NO_PII = (
-    "no-PII / edge corpus entries carry no pii_values, so the detect and roundtrip "
-    "assertions skip them; they are still exercised by the no-crash case in the same "
-    "parametrized class"
-)
-_GUARD_NO_DETAILED = (
-    "this backend exposes no per-call detailed= argument (the langchain/llamaindex "
-    "'Pattern A' recipes and the mcp restore tool return a fixed shape), so the "
-    "per-call detailed-events assertion is inapplicable; the backend's other "
-    "guard-contract assertions still run"
-)
-
 ALLOWLIST: dict[str, str] = {
     # -- External-service contract check ------------------------------------
     # Runs only against a populated PRvL baseline behind an external LLM API

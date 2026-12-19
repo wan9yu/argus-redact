@@ -103,10 +103,11 @@ a PII value straddling the checkpoint is redacted after resume, not leaked
 
 One private module in `glue/`:
 
-- `src/argus_redact/glue/_detect_partial.py` — internal (side-effect-free) helper: `(text, prev_buffer) → (entities, residual)`.
-  Includes `_last_boundary_index()` (used by both `_detect_partial` and the
-  redactor's incremental branch) and a `force_flush=True` switch for
-  end-of-stream cases.
+- `src/argus_redact/glue/_detect_partial.py` — internal (side-effect-free) helpers
+  used by `StreamingRedactor`'s incremental branch: `_last_boundary_index(text)`
+  finds the last sentence boundary, and `_context_cut(text, ..., force_flush=)`
+  decides how much buffered prefix is safe to emit (with a `force_flush=True`
+  path for end-of-stream cases).
 
 ## Limitations & roadmap
 
