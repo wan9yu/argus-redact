@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 from argus_redact import __version__, restore
 from argus_redact._core_loader import _core
 from argus_redact.exceptions import SecurityWarning
-from argus_redact.glue.redact import _redact_impl
+from argus_redact.glue.redact import _redact_impl as redact_impl
 from argus_redact.pure.restore import RestoreGuardError
 from argus_redact.pure.wire import common_report_fields, risk_payload
 
@@ -560,13 +560,13 @@ async def handle_redact(request: Request) -> JSONResponse:
     # call. `_run_scan` also enforces the in-flight bound and the honest 504
     # deadline (see its docstring).
     try:
-        # The cancellable path uses the internal `_redact_impl` (NOT the public
+        # The cancellable path uses the internal `redact_impl` (NOT the public
         # `redact`, whose frozen Layer-1 signature has no `cancel_token`): `_run_scan`
         # binds a fresh per-scan token into this partial when `cancellable=True`.
         result = await _run_scan(
             request,
             functools.partial(
-                _redact_impl,
+                redact_impl,
                 text,
                 lang=lang,
                 mode=mode,

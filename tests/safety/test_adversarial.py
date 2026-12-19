@@ -18,12 +18,13 @@ def _load_adversarial():
 _cases = _load_adversarial()
 
 
-@pytest.mark.parametrize(
-    "case",
-    _cases,
-    ids=[c["id"] for c in _cases],
-)
+_count_cases = [c for c in _cases if c.get("expected_pii_count") is not None]
+_case_ids = [c["id"] for c in _cases]
+_count_ids = [c["id"] for c in _count_cases]
+
+
 class TestAdversarial:
+    @pytest.mark.parametrize("case", _cases, ids=_case_ids)
     def test_should_not_crash(self, case):
         """redact() must never crash, regardless of input."""
         lang = case.get("lang", "zh")
@@ -33,6 +34,7 @@ class TestAdversarial:
         assert isinstance(redacted, str)
         assert isinstance(key, dict)
 
+    @pytest.mark.parametrize("case", _cases, ids=_case_ids)
     def test_should_roundtrip(self, case):
         """restore(redact(text)) must recover all detected PII."""
         lang = case.get("lang", "zh")
@@ -45,11 +47,9 @@ class TestAdversarial:
                 f"Lost PII '{original}' in roundtrip: {case['description']}"
             )
 
+    @pytest.mark.parametrize("case", _count_cases, ids=_count_ids)
     def test_should_detect_expected_count(self, case):
         """Check PII detection count matches expectation."""
-        if case.get("expected_pii_count") is None:
-            pytest.skip("no expected count")
-
         lang = case.get("lang", "zh")
 
         _, key = redact(case["input"], salt=42, mode="fast", lang=lang)

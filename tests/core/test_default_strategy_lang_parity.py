@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import pytest
 
-from argus_redact._core_loader import HAS_CORE
 from argus_redact.pure.replacer import _build_type_info, _resolve_default_strategy
 from argus_redact.specs.registry import list_types
 from tests.conftest import make_match
@@ -32,7 +31,6 @@ from tests.conftest import make_match
 _ALL_LANG_NAME_PAIRS = sorted({(td.lang, td.name) for td in list_types()})
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_sweep_should_cover_at_least_all_registered_pairs():
     """Sanity: the sweep covers the full registry, not a hardcoded handful."""
     assert len(_ALL_LANG_NAME_PAIRS) >= 40, (
@@ -41,7 +39,6 @@ def test_sweep_should_cover_at_least_all_registered_pairs():
     )
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 @pytest.mark.parametrize("lang, name", _ALL_LANG_NAME_PAIRS)
 def test_default_strategy_should_match_rust_applied_strategy(lang, name):
     """Python-reported default strategy == what the Rust extension actually

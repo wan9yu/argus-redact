@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import pytest
 
-from argus_redact._core_loader import HAS_CORE
 from argus_redact.specs import lookup
 
 # name → (sensitivity, gdpr_special_category, hipaa_phi_category)
@@ -61,7 +60,6 @@ def test_nhs_number_format_spec_should_not_overclaim_checksum():
     )
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_nhs_number_assess_risk_should_flag_health_category():
     # The one health identifier must surface GDPR Art.9 special category + a HIPAA
     # PHI category through assess_risk (the report path), keyed on its own lang.
@@ -75,7 +73,6 @@ def test_nhs_number_assess_risk_should_flag_health_category():
     assert pipl  # PIPL articles populated (was empty before registration)
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_foreign_tax_id_should_no_longer_be_understated():
     # Regression: a German tax_id used to assess as sensitivity-2 with empty
     # compliance. It must now carry PIPL articles via the (de, tax_id) entry (and

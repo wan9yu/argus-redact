@@ -13,7 +13,6 @@ import warnings
 import pytest
 
 from argus_redact import redact
-from argus_redact._core_loader import HAS_CORE
 from argus_redact.pure.replacer import _clear_faker_caches, replace
 from argus_redact.specs.registry import PIITypeDef, register, unregister
 from tests.conftest import make_match
@@ -55,7 +54,6 @@ def _register_test_account(monkeypatch):
     _clear_faker_caches()
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_custom_faker_should_route_through_rust_callback():
     """Custom faker_reserved must run via the Rust callback (the only redact path).
 
@@ -86,7 +84,6 @@ def test_custom_faker_should_route_through_rust_callback():
     assert fake == _GOLDEN_FAKE, f"Golden mismatch: expected {_GOLDEN_FAKE!r}, got {fake!r}"
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_custom_faker_should_map_key_fake_to_original():
     """The key dict must contain fake→original after the Rust callback path."""
 
@@ -113,7 +110,6 @@ def test_custom_faker_should_map_key_fake_to_original():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_realistic_default_adapter_should_fire_custom_faker_without_config():
     """A `realistic`-default adapter must fire its faker with NO config override.
 
@@ -156,7 +152,6 @@ def test_realistic_default_adapter_should_fire_custom_faker_without_config():
         _clear_faker_caches()
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_pseudonym_default_adapter_should_apply_without_config():
     """A `pseudonym`-default adapter must pseudonymize with NO config override.
 

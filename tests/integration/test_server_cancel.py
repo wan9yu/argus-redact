@@ -37,7 +37,7 @@ from typing import Any
 
 import pytest
 
-from argus_redact._core_loader import HAS_CORE, _core
+from argus_redact._core_loader import _core
 from tests.integration.conftest import _lifespan_running, _make_app, _yield_until
 
 HAS_STARLETTE = importlib.util.find_spec("starlette") is not None
@@ -48,10 +48,7 @@ HAS_HTTPX = importlib.util.find_spec("httpx") is not None
 _PII_TEXT = "我叫张伟，电话13800138000"
 _PII_FRAGMENTS = ("张伟", "13800138000")
 
-_needs_core = pytest.mark.skipif(not HAS_CORE, reason="compiled _core not available")
 
-
-@_needs_core
 class TestScanAbortedContract:
     """The catastrophe-guard invariant, pinned at the type level."""
 
@@ -73,7 +70,6 @@ class TestScanAbortedContract:
         assert caught, "ScanAborted escaped `except Exception` — the worker guard would leak it"
 
 
-@_needs_core
 class TestBindingCancelPin:
     """THE T1d pin — a binding-level unit test, NOT an HTTP-e2e timeout test."""
 
@@ -127,7 +123,7 @@ class TestServerSurvivesAbort:
         from argus_redact import server as server_module
 
         monkeypatch.delenv("ARGUS_API_KEY", raising=False)
-        original_redact = server_module._redact_impl
+        original_redact = server_module.redact_impl  # pyright: ignore[reportPrivateUsage]
 
         def _aborting_scan(*args, **kwargs):
             # Simulate the core surfacing a cooperative abort from inside the worker
@@ -135,7 +131,7 @@ class TestServerSurvivesAbort:
             # handler's `except ScanAborted` via `raise holder["error"]`).
             raise server_module.ScanAborted("detection cancelled")
 
-        monkeypatch.setattr(server_module, "_redact_impl", _aborting_scan)
+        monkeypatch.setattr(server_module, "redact_impl", _aborting_scan)
 
         app = _make_app()
         transport = ASGITransport(app=app)
@@ -151,7 +147,7 @@ class TestServerSurvivesAbort:
                 assert health.status_code == 200
                 assert health.json() == {"status": "ok"}
 
-                monkeypatch.setattr(server_module, "_redact_impl", original_redact)
+                monkeypatch.setattr(server_module, "redact_impl", original_redact)
                 healthy_redact = await ac.post("/redact", json={"text": _PII_TEXT, "mode": "fast"})
                 assert healthy_redact.status_code == 200
                 assert "redacted" in healthy_redact.json()
@@ -193,7 +189,7 @@ class TestPerScanTokenIsolation:
                 raise server_module.ScanAborted("detection cancelled")
             return f"redacted-{text}", {}
 
-        monkeypatch.setattr(server_module, "_redact_impl", _scan)
+        monkeypatch.setattr(server_module, "redact_impl", _scan)
 
         app = _make_app()
         transport = ASGITransport(app=app)
@@ -268,7 +264,7 @@ class TestCpuReclamationOnDeadline:
                 time.sleep(0.005)
             raise server_module.ScanAborted("detection cancelled")
 
-        monkeypatch.setattr(server_module, "_redact_impl", _cooperative_scan)
+        monkeypatch.setattr(server_module, "redact_impl", _cooperative_scan)
 
         app = _make_app()
         transport = ASGITransport(app=app)
@@ -288,9 +284,7 @@ class TestCpuReclamationOnDeadline:
         assert limiter.statistics().tasks_waiting == 0
 
 
-@pytest.mark.skipif(
-    not (HAS_STARLETTE and HAS_CORE), reason="starlette or compiled _core not available"
-)
+@pytest.mark.skipif(not HAS_STARLETTE, reason="starlette not available")
 class TestCpuReclamationOnClientDisconnect:
     """#4 — a client that disconnects mid-scan trips THIS scan's token, so the
     detached worker aborts and frees its slot WITHOUT any test-side release, and
@@ -335,7 +329,7 @@ class TestCpuReclamationOnClientDisconnect:
                 time.sleep(0.005)
             raise server_module.ScanAborted("detection cancelled")
 
-        monkeypatch.setattr(server_module, "_redact_impl", _cooperative_scan)
+        monkeypatch.setattr(server_module, "redact_impl", _cooperative_scan)
 
         app = _make_app()
         async with _lifespan_running(app):
@@ -350,7 +344,9 @@ class TestCpuReclamationOnClientDisconnect:
             request = SimpleNamespace(app=app, receive=_receive)
             scan_task = asyncio.create_task(
                 server_module._run_scan(
-                    request, functools.partial(server_module._redact_impl), cancellable=True
+                    request,
+                    functools.partial(server_module.redact_impl),
+                    cancellable=True,  # pyright: ignore[reportPrivateUsage]
                 )
             )
 
@@ -439,7 +435,7 @@ class TestDisconnectWatchIsInvisibleWithoutADisconnect:
         def _fixed_redact(*args, **kwargs):
             return "REDACTED", {"P-1": "张伯"}
 
-        monkeypatch.setattr(server_module, "_redact_impl", _fixed_redact)
+        monkeypatch.setattr(server_module, "redact_impl", _fixed_redact)
 
         app = _make_app()
         transport = ASGITransport(app=app)
@@ -474,7 +470,7 @@ class TestDisconnectWatchIsInvisibleWithoutADisconnect:
                 time.sleep(0.005)
             raise server_module.ScanAborted("detection cancelled")
 
-        monkeypatch.setattr(server_module, "_redact_impl", _cooperative_scan)
+        monkeypatch.setattr(server_module, "redact_impl", _cooperative_scan)
 
         app = _make_app()
         transport = ASGITransport(app=app)
@@ -489,9 +485,7 @@ class TestDisconnectWatchIsInvisibleWithoutADisconnect:
         assert limiter.statistics().borrowed_tokens == 0
 
 
-@pytest.mark.skipif(
-    not (HAS_STARLETTE and HAS_CORE), reason="starlette or compiled _core not available"
-)
+@pytest.mark.skipif(not HAS_STARLETTE, reason="starlette not available")
 class TestCpuReclamationOnShutdown:
     """#5 — on shutdown the lifespan trips EVERY in-flight scan's token, so the
     detached workers abort and the app task group drains PROMPTLY (no hang), and the
@@ -522,7 +516,7 @@ class TestCpuReclamationOnShutdown:
                 time.sleep(0.005)
             raise server_module.ScanAborted("detection cancelled")
 
-        monkeypatch.setattr(server_module, "_redact_impl", _cooperative_scan)
+        monkeypatch.setattr(server_module, "redact_impl", _cooperative_scan)
 
         never_disconnect = anyio.Event()  # never set: the client stays for the test
 
@@ -543,7 +537,9 @@ class TestCpuReclamationOnShutdown:
                 request = SimpleNamespace(app=app, receive=_receive)
                 scan_task = asyncio.create_task(
                     server_module._run_scan(
-                        request, functools.partial(server_module._redact_impl), cancellable=True
+                        request,
+                        functools.partial(server_module.redact_impl),
+                        cancellable=True,  # pyright: ignore[reportPrivateUsage]
                     )
                 )
                 await _yield_until(entered.is_set)
@@ -563,9 +559,7 @@ class TestCpuReclamationOnShutdown:
                 await scan_task
 
 
-@pytest.mark.skipif(
-    not (HAS_STARLETTE and HAS_CORE), reason="starlette or compiled _core not available"
-)
+@pytest.mark.skipif(not HAS_STARLETTE, reason="starlette not available")
 class TestShutdownRegistryHygiene:
     """A COMPLETED scan drains its own token from the registry (so the registry is
     empty once in-flight scans finish), and the drain uses ``set.discard`` — never
@@ -584,7 +578,7 @@ class TestShutdownRegistryHygiene:
         def _fixed_redact(*args, **kwargs):
             return "REDACTED", {}
 
-        monkeypatch.setattr(server_module, "_redact_impl", _fixed_redact)
+        monkeypatch.setattr(server_module, "redact_impl", _fixed_redact)
 
         app = _make_app()
         async with _lifespan_running(app):
@@ -593,7 +587,9 @@ class TestShutdownRegistryHygiene:
             # scan completes normally (the code path a non-HTTP caller would take).
             request = SimpleNamespace(app=app, receive=None)
             result = await server_module._run_scan(
-                request, functools.partial(server_module._redact_impl), cancellable=True
+                request,
+                functools.partial(server_module.redact_impl),
+                cancellable=True,  # pyright: ignore[reportPrivateUsage]
             )
             assert result == ("REDACTED", {})
             # The completed scan discarded its own token: registry empty after drain.

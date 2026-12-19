@@ -79,66 +79,6 @@ ALLOWLIST: dict[str, str] = {
         "only against a populated baseline, which needs an external LLM API key no CI "
         "leg provides"
     ),
-    # -- Parity check with a removed data source ----------------------------
-    # The Python-side person-name data source these compared the Rust core
-    # against was removed; the tests are retained as the documented parity
-    # contract but skip unconditionally until a Python-side source returns.
-    "tests.detection.lang.test_person_data_parity.test_core_pools_should_equal_python_source": (
-        "the Python person-name data source this compared against was removed; retained "
-        "as a documented parity contract with nothing to run until a Python-side source "
-        "returns"
-    ),
-    "tests.detection.lang.test_person_data_parity."
-    "test_python_source_should_match_frozen_fingerprints": (
-        "the Python person-name data source this compared against was removed; retained "
-        "as a documented parity contract with nothing to run until a Python-side source "
-        "returns"
-    ),
-    # -- Backend-inapplicable guard-contract parametrizations ---------------
-    "tests.integration.test_guard_contract."
-    "test_detailed_events_should_be_h_only_when_reachable[langchain]": _GUARD_NO_DETAILED,
-    "tests.integration.test_guard_contract."
-    "test_detailed_events_should_be_h_only_when_reachable[llamaindex]": _GUARD_NO_DETAILED,
-    "tests.integration.test_guard_contract."
-    "test_detailed_events_should_be_h_only_when_reachable[mcp]": _GUARD_NO_DETAILED,
-    # -- Data-conditional adversarial parametrizations (no expected count) --
-    "tests.safety.test_adversarial.TestAdversarial."
-    "test_should_detect_expected_count[adv_many_near_miss_numbers]": _ADVERSARIAL_NO_COUNT,
-    "tests.safety.test_adversarial.TestAdversarial."
-    "test_should_detect_expected_count[fp_hex_looks_like_passport]": _ADVERSARIAL_NO_COUNT,
-    "tests.safety.test_adversarial.TestAdversarial."
-    "test_should_detect_expected_count[fp_math_expression_zh_phone]": _ADVERSARIAL_NO_COUNT,
-    "tests.safety.test_adversarial.TestAdversarial."
-    "test_should_detect_expected_count[fp_order_number_looks_like_id]": _ADVERSARIAL_NO_COUNT,
-    "tests.safety.test_adversarial.TestAdversarial."
-    "test_should_detect_expected_count[fp_product_code_16_digits]": _ADVERSARIAL_NO_COUNT,
-    "tests.safety.test_adversarial.TestAdversarial."
-    "test_should_detect_expected_count[fp_version_number_as_ssn]": _ADVERSARIAL_NO_COUNT,
-    # -- Data-conditional realistic parametrizations (no PII to detect) ------
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_detect_pii[edge_multiline_pii_01]": _REALISTIC_NO_PII,
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_detect_pii[edge_no_pii_de_01]": _REALISTIC_NO_PII,
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_detect_pii[edge_no_pii_en_01]": _REALISTIC_NO_PII,
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_detect_pii[edge_no_pii_zh_01]": _REALISTIC_NO_PII,
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_detect_pii[edge_unicode_obfuscation_01]": _REALISTIC_NO_PII,
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_detect_pii[edge_zh_phone_no_separator_01]": _REALISTIC_NO_PII,
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_roundtrip[edge_multiline_pii_01]": _REALISTIC_NO_PII,
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_roundtrip[edge_no_pii_de_01]": _REALISTIC_NO_PII,
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_roundtrip[edge_no_pii_en_01]": _REALISTIC_NO_PII,
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_roundtrip[edge_no_pii_zh_01]": _REALISTIC_NO_PII,
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_roundtrip[edge_unicode_obfuscation_01]": _REALISTIC_NO_PII,
-    "tests.safety.test_realistic.TestRealisticScenarios."
-    "test_should_roundtrip[edge_zh_phone_no_separator_01]": _REALISTIC_NO_PII,
 }
 
 

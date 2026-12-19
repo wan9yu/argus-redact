@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import pytest
 
-from argus_redact._core_loader import HAS_CORE
 from argus_redact.pure.replacer import _clear_faker_caches, replace
 from argus_redact.pure.restore import restore
 from argus_redact.specs.registry import PIITypeDef, register, unregister
@@ -357,7 +356,6 @@ _GOLDEN: dict[tuple[int, str, str], tuple] = {
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 @pytest.mark.parametrize("salt_name", list(_SALTS))
 @pytest.mark.parametrize("lang_name", list(_LANGS))
 @pytest.mark.parametrize("scenario_idx", range(len(_SCENARIOS)))
@@ -404,7 +402,6 @@ def test_custom_faker_callback_replace_should_match_frozen_golden(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_replace_should_raise_when_custom_faker_returns_non_tuple():
     """A faker that returns a bare string (not a tuple) must raise through replace()."""
 
@@ -433,7 +430,6 @@ def test_replace_should_raise_when_custom_faker_returns_non_tuple():
         _clear_faker_caches()
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_replace_should_use_the_lang_matching_faker_when_multiple_variants_are_registered():
     """zh+en same-named type → replace() picks the lang-preferred variant.
 
@@ -482,7 +478,6 @@ def test_replace_should_use_the_lang_matching_faker_when_multiple_variants_are_r
         _clear_faker_caches()
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_replace_should_reroll_custom_faker_when_first_attempt_collides():
     """Pre-seeding the key with the faker's first output forces a re-roll.
 
@@ -517,7 +512,6 @@ def test_replace_should_reroll_custom_faker_when_first_attempt_collides():
     assert value not in redacted, f"Original must not appear in redacted text: {redacted!r}"
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_replace_should_use_builtin_path_when_no_custom_faker_is_registered():
     """Built-in-only entities → empty custom_fakers → Rust path produces a valid triple."""
     builtin_value = "13912345678"
@@ -538,7 +532,6 @@ def test_replace_should_use_builtin_path_when_no_custom_faker_is_registered():
     assert isinstance(aliases, dict)
 
 
-@pytest.mark.skipif(not HAS_CORE, reason="Rust core not available")
 def test_restore_should_recover_original_when_redacted_via_custom_faker():
     """restore() on a custom-faker-redacted text must return the original."""
     text = f"Patient {_MRN_VALUE} needs review."

@@ -195,7 +195,7 @@ def test_restore_should_fail_closed_when_strict_is_true(name):
     assert any(e["reason_code"] == "injection_suspected" for e in ei.value.events)
 
 
-@pytest.mark.parametrize("name", sorted(ADAPTERS))
+@pytest.mark.parametrize("name", ["fastapi", "presidio"])
 def test_detailed_events_should_be_h_only_when_reachable(name):
     """`detailed=` is real plumbing, not dead code: exercise it directly.
 

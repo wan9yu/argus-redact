@@ -43,7 +43,7 @@ def test_pseudonym_values_should_stay_isolated_across_different_salts():
     reason="known limitation: masked codes are salt-independent; LLM-roundtrip-"
     "compatible salt-keyed codes for masked strategies are a deferred, separately-"
     "designed output-format change",
-    strict=False,
+    strict=True,
 )
 def test_masked_values_should_stay_isolated_across_different_salts():
     """DESIRED (not yet held): a salt-A key must not reconstruct a MASKED value

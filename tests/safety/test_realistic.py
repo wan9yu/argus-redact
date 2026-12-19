@@ -18,8 +18,13 @@ def _load():
 _cases = _load()
 
 
-@pytest.mark.parametrize("case", _cases, ids=[c["id"] for c in _cases])
+_pii_cases = [c for c in _cases if c.get("pii_values")]
+_case_ids = [c["id"] for c in _cases]
+_pii_ids = [c["id"] for c in _pii_cases]
+
+
 class TestRealisticScenarios:
+    @pytest.mark.parametrize("case", _cases, ids=_case_ids)
     def test_should_not_crash(self, case):
         lang = case.get("lang", "zh")
 
@@ -28,10 +33,8 @@ class TestRealisticScenarios:
         assert isinstance(redacted, str)
         assert isinstance(key, dict)
 
+    @pytest.mark.parametrize("case", _pii_cases, ids=_pii_ids)
     def test_should_detect_pii(self, case):
-        if not case.get("pii_values"):
-            pytest.skip("no PII expected")
-
         lang = case.get("lang", "zh")
 
         redacted, key = redact(case["input"], salt=42, mode="fast", lang=lang)
@@ -39,10 +42,8 @@ class TestRealisticScenarios:
         for pii in case["pii_values"]:
             assert pii not in redacted, f"PII '{pii}' not redacted: {case['description']}"
 
+    @pytest.mark.parametrize("case", _pii_cases, ids=_pii_ids)
     def test_should_roundtrip(self, case):
-        if not case.get("pii_values"):
-            pytest.skip("no PII expected")
-
         lang = case.get("lang", "zh")
 
         redacted, key = redact(case["input"], salt=42, mode="fast", lang=lang)
