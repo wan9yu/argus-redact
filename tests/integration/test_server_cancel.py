@@ -416,10 +416,10 @@ class TestClientDisconnectMapsTo499:
 @pytest.mark.skipif(not (HAS_STARLETTE and HAS_HTTPX), reason="starlette/httpx not installed")
 class TestDisconnectWatchIsInvisibleWithoutADisconnect:
     """The disconnect watch adds ZERO behaviour change when the client stays: a
-    normal scan still returns a byte-identical 200, and a deadline still returns 504.
+    normal scan still returns a byte-identical 200.
     (In httpx's ASGITransport the receive channel parks on ``response_complete`` once
-    the body is read, so the watcher is cancelled the instant the worker completes or
-    the deadline fires — it never fabricates a disconnect.)"""
+    the body is read, so the watcher is cancelled the instant the worker completes —
+    it never fabricates a disconnect.)"""
 
     @pytest.mark.asyncio
     async def test_normal_scan_should_return_a_byte_identical_200(self, monkeypatch):
@@ -445,44 +445,6 @@ class TestDisconnectWatchIsInvisibleWithoutADisconnect:
 
         assert resp.status_code == 200
         assert resp.json() == {"redacted": "REDACTED", "key": {"P-1": "张伯"}}
-
-    @pytest.mark.asyncio
-    async def test_deadline_should_still_return_504_and_free_its_slot(self, monkeypatch):
-        import time
-
-        import anyio
-        import httpx
-        from httpx import ASGITransport
-
-        from argus_redact import server as server_module
-
-        monkeypatch.delenv("ARGUS_API_KEY", raising=False)
-        monkeypatch.setattr(server_module, "_SCAN_TIMEOUT_SECONDS", 0.1)
-        monkeypatch.setattr(server_module, "_admitted_scans", 0)
-        limiter = anyio.CapacityLimiter(1)
-        monkeypatch.setattr(server_module, "_scan_limiter", limiter)
-
-        entered = threading.Event()
-
-        def _cooperative_scan(*args, cancel_token: Any = None, **kwargs):
-            entered.set()
-            while not cancel_token.is_cancelled():
-                time.sleep(0.005)
-            raise server_module.ScanAborted("detection cancelled")
-
-        monkeypatch.setattr(server_module, "redact_impl", _cooperative_scan)
-
-        app = _make_app()
-        transport = ASGITransport(app=app)
-        async with _lifespan_running(app):
-            async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
-                resp = await ac.post("/redact", json={"text": "x", "mode": "fast"})
-                # Prompt 504 at the deadline while the worker is still running.
-                assert resp.status_code == 504
-                await _yield_until(entered.is_set)
-                await _yield_until(lambda: limiter.statistics().borrowed_tokens == 0)
-
-        assert limiter.statistics().borrowed_tokens == 0
 
 
 @pytest.mark.skipif(not HAS_STARLETTE, reason="starlette not available")

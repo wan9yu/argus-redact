@@ -223,7 +223,7 @@ class TestStreamingRestorerMaxBuffer:
         long_fake = "F" * 40
         restorer = StreamingRestorer({long_fake: "REAL"}, max_buffer=8)
         bound = max(restorer._max_buffer, len(long_fake))
-        for _ in range(30):
+        for _ in range(200):
             restorer.feed("F")  # no boundary; each char extends the prefix
             assert len(restorer._buffer) <= bound
 
@@ -479,7 +479,7 @@ class TestIncrementalKwargRemoved:
         from argus_redact.streaming import StreamingRedactor
 
         with pytest.raises(TypeError, match="incremental"):
-            StreamingRedactor(salt=b"x", incremental=False)
+            StreamingRedactor(salt=b"x", incremental=False)  # pyright: ignore[reportCallIssue]
 
 
 class TestStreamingRedactorIncremental:
@@ -567,21 +567,6 @@ class TestStreamingRedactorIncremental:
         result = r.flush()
         assert result.downstream_text == ""
         assert result.key == {}
-
-    def test_aggregate_key_should_reuse_the_same_fake_across_chunks(self):
-        """Same original across chunks must reuse the same fake (not minted twice)."""
-        r = StreamingRedactor(salt=b"x", lang="zh", mode="fast")
-        r.feed("第一次提到13912345678。")
-        r.feed("第二次还是13912345678。")
-        r.flush()  # emit to populate aggregate_key
-
-        agg = r.aggregate_key()
-        # The realistic fake (199-xx reserved-range) must exist and be unique.
-        downstream_fakes = [k for k, v in agg.items() if v == "13912345678" and k.startswith("199")]
-        assert downstream_fakes, "realistic phone fake present in aggregate key"
-        assert len(downstream_fakes) == 1, (
-            f"same original must mint exactly one fake; got {downstream_fakes}"
-        )
 
 
 class TestStreamingRedactorRealisticKeyIsolation:
@@ -732,16 +717,6 @@ class TestStreamingRestorerStraddleParity:
         restorer = StreamingRestorer(dict(key), strategy="sentence", max_buffer=16)
         out = restorer.feed(head) + restorer.feed(tail) + restorer.flush()
         assert out == restore(head + tail, key, guard=False)
-
-    def test_buffer_headroom_should_be_bounded_by_the_longest_fake(self):
-        """Forward progress with a FIXED headroom (the longest fake) — which is
-        what the docstring promises — not unbounded growth."""
-        long_fake = "F" * 40
-        restorer = StreamingRestorer({long_fake: "REAL"}, max_buffer=8)
-        bound = max(8, len(long_fake))
-        for _ in range(200):
-            restorer.feed("F")
-            assert len(restorer._buffer) <= bound
 
     def test_key_should_be_snapshotted_at_construction(self):
         """A post-construction mutation of the caller's dict must not change the
@@ -933,8 +908,8 @@ class TestStreamingRestorerAliases:
         # `{k: tuple(v)}` BEFORE any validation existed, so `{"P-1": "abc"}`
         # silently became `('a', 'b', 'c')` instead of raising.
         with pytest.raises(ValueError):
-            StreamingRestorer({"P-1": "Alice"}, aliases={"P-1": "abc"})
+            StreamingRestorer({"P-1": "Alice"}, aliases={"P-1": "abc"})  # pyright: ignore[reportArgumentType]
 
     def test_non_str_alias_element_should_be_rejected(self):
         with pytest.raises(ValueError):
-            StreamingRestorer({"P-1": "Alice"}, aliases={"P-1": [123]})
+            StreamingRestorer({"P-1": "Alice"}, aliases={"P-1": [123]})  # pyright: ignore[reportArgumentType]

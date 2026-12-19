@@ -127,8 +127,17 @@ class TestBodyParseOffLoop:
 class TestScanTimeout:
     """(2) An honest per-request scan deadline: exceeding it returns 504."""
 
+    @pytest.mark.parametrize(
+        ("endpoint", "body", "patch_attr", "returned"),
+        [
+            ("/redact", {"text": "x", "mode": "fast"}, "redact_impl", "redacted"),
+            ("/restore", {"text": "x", "key": {}, "guard": False}, "restore", "restored"),
+        ],
+    )
     @pytest.mark.asyncio
-    async def test_redact_scan_should_return_504_when_it_exceeds_the_timeout(self, monkeypatch):
+    async def test_scan_should_return_504_when_it_exceeds_the_timeout(
+        self, monkeypatch, endpoint, body, patch_attr, returned
+    ):
         import httpx
         from httpx import ASGITransport
 
@@ -142,9 +151,9 @@ class TestScanTimeout:
             # Blocks until the test releases it; the request can therefore ONLY
             # return via the timeout firing — deterministic regardless of speed.
             assert release.wait(timeout=10), "scan gate was never released"
-            return "redacted", {}
+            return returned, {}
 
-        monkeypatch.setattr(server_module, "redact_impl", _never_returns)
+        monkeypatch.setattr(server_module, patch_attr, _never_returns)
         monkeypatch.setattr(server_module, "_SCAN_TIMEOUT_SECONDS", 0.1)
 
         app = _make_app()
@@ -152,47 +161,15 @@ class TestScanTimeout:
         async with _lifespan_running(app):
             async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
                 try:
-                    resp = await ac.post("/redact", json={"text": "x", "mode": "fast"})
+                    resp = await ac.post(endpoint, json=body)
                 finally:
                     # Let the abandoned worker unblock so the shutdown drain (and
                     # the slot release) can complete.
                     release.set()
 
         assert resp.status_code == 504
-        body = resp.json()
-        assert isinstance(body.get("error"), str) and body["error"], (
-            "504 must carry a well-formed contract error body"
-        )
-
-    @pytest.mark.asyncio
-    async def test_restore_scan_should_return_504_when_it_exceeds_the_timeout(self, monkeypatch):
-        import httpx
-        from httpx import ASGITransport
-
-        from argus_redact import server as server_module
-
-        monkeypatch.delenv("ARGUS_API_KEY", raising=False)
-
-        release = threading.Event()
-
-        def _never_returns(*args, **kwargs):
-            assert release.wait(timeout=10), "scan gate was never released"
-            return "restored", {}
-
-        monkeypatch.setattr(server_module, "restore", _never_returns)
-        monkeypatch.setattr(server_module, "_SCAN_TIMEOUT_SECONDS", 0.1)
-
-        app = _make_app()
-        transport = ASGITransport(app=app)
-        async with _lifespan_running(app):
-            async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
-                try:
-                    resp = await ac.post("/restore", json={"text": "x", "key": {}, "guard": False})
-                finally:
-                    release.set()
-
-        assert resp.status_code == 504
-        assert isinstance(resp.json().get("error"), str) and resp.json()["error"]
+        error = resp.json().get("error")
+        assert isinstance(error, str) and error, "504 must carry a well-formed error body"
 
 
 class TestCapacityLimiterBinds:

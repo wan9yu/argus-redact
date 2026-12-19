@@ -21,6 +21,8 @@ from argus_redact.glue._detect_partial import (
 )
 from argus_redact.pure.restore import restore
 
+_JWT_680_PREFIXES = list(range(3475, 3701, 25)) + [3800]
+
 
 def _stream(chunks, *, lang="zh", **kw):
     """Feed chunks through a fresh redactor and return concatenated downstream text."""
@@ -598,7 +600,7 @@ class TestCheckpointMidPII:
         r = StreamingRedactor(salt=42, mode="fast", lang=lang)
         out = r.feed(chunk1).downstream_text
         state = r.export_state()  # salt held out-of-band, not embedded
-        r2 = StreamingRedactor.from_state(state, salt=42)
+        r2 = StreamingRedactor.from_state(state, salt=42)  # pyright: ignore[reportArgumentType]
         out += r2.feed(chunk2).downstream_text
         out += r2.flush().downstream_text
         return out
@@ -692,21 +694,7 @@ def test_jwt_should_not_leak_when_64_character_feeds_follow_unpunctuated_prefixe
     equality is not the lock: restore is a no-op on a raw forward.
     """
     token = _jwt_680()
-    prefixes = list(range(3475, 3701, 25)) + [3800]
-
-    assert prefixes == [
-        3475,
-        3500,
-        3525,
-        3550,
-        3575,
-        3600,
-        3625,
-        3650,
-        3675,
-        3700,
-        3800,
-    ]
+    prefixes = _JWT_680_PREFIXES
 
     tail = " end"
     for prefix_len in prefixes:
@@ -739,21 +727,8 @@ def test_reported_word_slices_should_not_forward_jwt_when_prefix_ends_on_a_lette
     """
     token = _jwt_680()
     filler = "lorem ipsum dolor sit amet " * 200
-    prefixes = list(range(3475, 3701, 25)) + [3800]
+    prefixes = _JWT_680_PREFIXES
 
-    assert prefixes == [
-        3475,
-        3500,
-        3525,
-        3550,
-        3575,
-        3600,
-        3625,
-        3650,
-        3675,
-        3700,
-        3800,
-    ]
     assert all(filler[n - 1].isalpha() for n in prefixes)
 
     for prefix_len in prefixes:
@@ -783,7 +758,7 @@ def test_word_prefix_should_not_leak_jwt_when_it_ends_outside_the_scan_charset()
     """
     token = _jwt_680()
     filler = "lorem ipsum dolor sit amet " * 200
-    prefixes = list(range(3475, 3701, 25)) + [3800]
+    prefixes = _JWT_680_PREFIXES
 
     for prefix_len in prefixes:
         raw = filler[:prefix_len]
