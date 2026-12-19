@@ -273,7 +273,17 @@ def _reversibility(pii: list[str], output: str, key: dict, aliases: dict | None)
     """
     if not pii:
         return 0.0
-    restored = restore(output, key, aliases=aliases) if aliases else restore(output, key)
+    # guard=False: v0.8.0 flipped restore()'s default to guard=True, which requires
+    # a per-call anchor nonce. This metric measures whether the redaction codes
+    # survived the LLM round-trip so the operator-held key can map them back; it
+    # does not inject an anchor prompt, so a bare guarded restore() would fail
+    # closed (0 recoverable) on every row. The unguarded path is the explicit
+    # opt-out for locally held keys (same as the CLI restore command).
+    restored = (
+        restore(output, key, aliases=aliases, guard=False)
+        if aliases
+        else restore(output, key, guard=False)
+    )
     return sum(1 for p in pii if p in restored) / len(pii)
 
 

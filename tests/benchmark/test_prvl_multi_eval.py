@@ -15,6 +15,7 @@ network access (no real OpenRouter request) and asserts:
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from tests.benchmark import prvl_multi_eval
 
@@ -38,7 +39,7 @@ _REQUIRED_ROW_FIELDS = {
 }
 
 
-def _run(monkeypatch, tmp_path, reply: str, name: str) -> tuple[dict, "object"]:
+def _run(monkeypatch, tmp_path, reply: str | None, name: str) -> tuple[dict, Path]:
     monkeypatch.setattr(prvl_multi_eval, "call_llm", lambda *a, **k: reply)
     out = tmp_path / f"prvl_{name}.json"
     snap = prvl_multi_eval.run(models=["GPT-5"], profiles=["default"], limit=2, out=out)
@@ -169,3 +170,16 @@ def test_run_should_treat_null_content_as_an_empty_answer_without_crashing(tmp_p
         assert r["utility"] == 0.0
         assert r["completion"] == "empty" and not r["is_refusal"]
         assert r["privacy"]["leaked"] == []
+
+
+def test_reversibility_should_restore_operator_key_without_anchor():
+    """PRvL reversibility uses the operator-held key locally (no anchor prompt).
+
+    regression: after v0.8.0 flipped restore() to guard=True by default, the bare
+    restore() in _reversibility failed closed (guard_no_anchor) -> every row 0.0.
+    """
+    from tests.benchmark.prvl_multi_eval import _reversibility
+
+    key = {"P-12345": "张三"}
+    assert _reversibility(["张三"], "联系 P-12345", key, None) == 1.0
+    assert _reversibility(["张三"], "没有出现假名", key, None) == 0.0
