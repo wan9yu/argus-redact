@@ -6,16 +6,13 @@ Requires: POE_API_KEY environment variable.
 Run: pytest tests/benchmark/test_prvl_multi_llm.py -v -s -m semantic
 """
 
+import importlib.util
 import os
 import time
 
 import pytest
 
-HAS_HTTPX = True
-try:
-    import httpx
-except ImportError:
-    HAS_HTTPX = False
+HAS_HTTPX = importlib.util.find_spec("httpx") is not None
 
 from argus_redact import redact  # noqa: E402
 
@@ -73,20 +70,12 @@ TEST_CASES = [
 
 
 def _get_poe_key():
-    key = os.environ.get("POE_API_KEY", "")
-    if not key:
-        # Try reading from zshrc
-        try:
-            for line in open(os.path.expanduser("~/.zshrc")):
-                if "POE_API_KEY=" in line and not line.strip().startswith("#"):
-                    key = line.split("=", 1)[1].strip().strip('"').strip("'")
-                    break
-        except FileNotFoundError:
-            pass
-    return key
+    return os.environ.get("POE_API_KEY", "")
 
 
 def _query_poe(prompt: str, model: str, api_key: str) -> str:
+    import httpx
+
     resp = httpx.post(
         POE_API_URL,
         headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
@@ -98,9 +87,9 @@ def _query_poe(prompt: str, model: str, api_key: str) -> str:
         timeout=60,
     )
     if resp.status_code != 200:
-        return f"[ERROR {resp.status_code}]"
+        raise RuntimeError(f"Poe API error HTTP {resp.status_code}: {resp.text[:200]}")
     data = resp.json()
-    return data["choices"][0]["message"]["content"]
+    return data["choices"][0]["message"].get("content") or ""
 
 
 pytestmark = [pytest.mark.semantic, pytest.mark.slow]
@@ -110,6 +99,8 @@ pytestmark = [pytest.mark.semantic, pytest.mark.slow]
 def poe_key():
     if not HAS_HTTPX:
         pytest.skip("httpx not installed")
+    import httpx
+
     key = _get_poe_key()
     if not key:
         pytest.skip("POE_API_KEY not set")
