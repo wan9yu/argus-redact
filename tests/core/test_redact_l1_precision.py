@@ -47,7 +47,7 @@ import argus_redact._core as _core
 import pytest
 
 from argus_redact import redact
-from argus_redact.glue.redact import _detect, _load_patterns
+from argus_redact.glue.redact import _load_patterns
 from argus_redact.pure.hints import (
     filter_self_reference as py_filter_self_reference,
 )
@@ -58,14 +58,7 @@ from argus_redact.pure.hints import (
     produce_hints as py_produce_hints,
 )
 from argus_redact.pure.patterns import match_patterns
-from argus_redact.pure.replacer import (
-    _KEEP_WHITELIST,
-    DEFAULT_PREFIXES,
-    _build_type_info,
-)
-
-SALT = 42  # matches the T1 fixture freeze.
-
+from tests.helpers import SALT, _core_redact_fast, _py_redact_fast
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -99,58 +92,6 @@ def _real_entities(text, lang):
     """
     entities, _near = match_patterns(text, _load_patterns(lang))
     return entities
-
-
-def _core_redact_fast(
-    text, lang, *, config=None, names=None, types=None, types_exclude=None, unified_prefix=None
-):
-    """Drive `_core.redact_l1` the way the Python fast-mode pipeline does.
-
-    Identical wiring to the T7 export test: build `type_info` / `custom_fakers`
-    via the SAME `_build_type_info` `replace()` uses, resolve prefixes / keep
-    whitelist identically, forward the detect_l1 lang / names + the type filter.
-    Returns the redact_l1 5-tuple (redacted, key, aliases, keep_downgraded, mask_collisions).
-    """
-    entities, resolved_langs, _, _ = _detect(
-        text, lang=lang, mode="fast", names=names, types=types, types_exclude=types_exclude
-    )
-    type_info, custom_fakers = _build_type_info(entities, config, resolved_langs)
-    person_prefix = DEFAULT_PREFIXES["person"]
-    org_prefix = DEFAULT_PREFIXES["organization"]
-    if config:
-        person_prefix = config.get("person", {}).get("prefix", person_prefix)
-        org_prefix = config.get("organization", {}).get("prefix", org_prefix)
-    return _core.redact_l1(
-        text,
-        resolved_langs,
-        names,
-        type_info=type_info,
-        salt=SALT,
-        key=None,
-        person_prefix=person_prefix,
-        org_prefix=org_prefix,
-        unified_prefix=unified_prefix,
-        keep_whitelist=set(_KEEP_WHITELIST),
-        types=set(types) if types else None,
-        types_exclude=set(types_exclude) if types_exclude else None,
-        custom_fakers=custom_fakers or None,
-    )
-
-
-def _py_redact_fast(
-    text, lang, *, config=None, names=None, types=None, types_exclude=None, unified_prefix=None
-):
-    """LIVE Python `redact(mode="fast")` — the independent reference for family B."""
-    kw = dict(mode="fast", lang=lang, salt=SALT, config=config)
-    if names is not None:
-        kw["names"] = names
-    if types is not None:
-        kw["types"] = types
-    if types_exclude is not None:
-        kw["types_exclude"] = types_exclude
-    if unified_prefix is not None:
-        kw["unified_prefix"] = unified_prefix
-    return redact(text, **kw)
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -463,6 +404,7 @@ _REDACT_CORPUS = [
         ["phone"],
         None,
     ),
+    ("zh_keep", "我妈说她13812345678", "zh", None, None, None, None, None),
 ]
 
 
@@ -594,7 +536,7 @@ def test_corpora_should_not_shrink_below_floor():
     parametrized differentials vacuously pass (0 cases collected) — this fails loudly.
     """
     assert len(_HINT_CORPUS) >= 25, "hint corpus shrank below the adversarial floor"
-    assert len(_REDACT_CORPUS) >= 12, "redact corpus shrank below the floor"
+    assert len(_REDACT_CORPUS) >= 14, "redact corpus shrank below the floor"
     assert len(_THRESHOLD_CORPUS) >= 4
     assert len(_FILTER_CORPUS) >= 3
 

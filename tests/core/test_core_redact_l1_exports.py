@@ -22,7 +22,6 @@ import pytest
 
 from argus_redact import redact
 from argus_redact._types import PatternMatch as PyPM
-from argus_redact.glue.redact import _detect
 from argus_redact.pure.hints import (
     filter_self_reference as py_filter_self_reference,
 )
@@ -32,14 +31,9 @@ from argus_redact.pure.hints import (
 from argus_redact.pure.hints import (
     produce_hints as py_produce_hints,
 )
-from argus_redact.pure.replacer import (
-    _KEEP_WHITELIST,
-    DEFAULT_PREFIXES,
-    _build_type_info,
-)
+from tests.helpers import _core_redact_fast
 
 FIXTURE_REDACT = Path(__file__).parent / "fixtures" / "redact_l1_v077.json"
-SALT = 42  # matches the T1 fixture freeze.
 
 
 def _tuples(matches):
@@ -300,43 +294,6 @@ def test_detect_l1_should_behave_like_empty_names_when_names_omitted():
 # ══════════════════════════════════════════════════════════════════════════════
 
 
-def _core_redact_fast(
-    text, lang, *, config=None, names=None, types=None, types_exclude=None, unified_prefix=None
-):
-    """Drive `_core.redact_l1` the way the Python fast-mode pipeline does.
-
-    Builds `type_info` / `custom_fakers` via the SAME `_build_type_info` the
-    Python `replace()` uses, resolves the prefixes / keep_whitelist identically,
-    and forwards the detect_l1 `lang` / `names` + the type filter. The pre-replace
-    entity capture (for `_build_type_info`'s type set) comes from `_detect`, which
-    is what T8 will ultimately route through `_core.redact_l1` directly.
-    """
-    entities, resolved_langs, _, _ = _detect(
-        text, lang=lang, mode="fast", names=names, types=types, types_exclude=types_exclude
-    )
-    type_info, custom_fakers = _build_type_info(entities, config, resolved_langs)
-    person_prefix = DEFAULT_PREFIXES["person"]
-    org_prefix = DEFAULT_PREFIXES["organization"]
-    if config:
-        person_prefix = config.get("person", {}).get("prefix", person_prefix)
-        org_prefix = config.get("organization", {}).get("prefix", org_prefix)
-    return _core.redact_l1(
-        text,
-        resolved_langs,
-        names,
-        type_info=type_info,
-        salt=SALT,
-        key=None,
-        person_prefix=person_prefix,
-        org_prefix=org_prefix,
-        unified_prefix=unified_prefix,
-        keep_whitelist=set(_KEEP_WHITELIST),
-        types=set(types) if types else None,
-        types_exclude=set(types_exclude) if types_exclude else None,
-        custom_fakers=custom_fakers or None,
-    )
-
-
 # (label, text, lang, config, names, unified_prefix) — a subset of the T1 corpus
 # covering: pseudonym MT-stream (zh_default), realistic built-in faker (zh/en),
 # mask, keep (kinship whitelist), category, name_mask, and unified_prefix.
@@ -398,25 +355,6 @@ def test_redact_l1_should_match_t1_fixture(case):
     )
     assert redacted == golden["redacted"], f"redacted drift for {label!r}"
     assert dict(sorted(key.items())) == golden["key"], f"key drift for {label!r}"
-
-
-@pytest.mark.parametrize("case", _FIXTURE_CASES, ids=[c[0] for c in _FIXTURE_CASES])
-def test_redact_l1_should_match_python_redact_fast(case):
-    """`_core.redact_l1` (redacted, key) == live Python `redact(mode='fast')`."""
-    _label, text, lang, config, names, unified_prefix = case
-    redacted, key, _aliases, _kd, _mc = _core_redact_fast(
-        text, lang, config=config, names=names, unified_prefix=unified_prefix
-    )
-
-    kw = dict(mode="fast", lang=lang, salt=SALT, config=config)
-    if names is not None:
-        kw["names"] = names
-    if unified_prefix is not None:
-        kw["unified_prefix"] = unified_prefix
-    py_redacted, py_key = redact(text, **kw)
-
-    assert redacted == py_redacted
-    assert dict(key) == dict(py_key)
 
 
 def test_redact_l1_should_surface_keep_downgraded_flag():
