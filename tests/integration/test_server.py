@@ -309,8 +309,8 @@ class TestServerInfoHonesty:
 
         _patch_ner_engines(monkeypatch, hanlp=False, spacy=False)
 
-        resp = asyncio.run(handle_info(None))
-        data = json.loads(resp.body)
+        resp = asyncio.run(handle_info(None))  # pyright: ignore[reportArgumentType]
+        data = json.loads(resp.body)  # pyright: ignore[reportArgumentType]
         assert all(not info["ner"] for info in data["languages"].values()), (
             "/info must not report ner: true when neither hanlp nor spacy is installed"
         )
@@ -322,8 +322,8 @@ class TestServerInfoHonesty:
 
         _patch_ner_engines(monkeypatch, hanlp=True, spacy=True)
 
-        resp = asyncio.run(handle_info(None))
-        data = json.loads(resp.body)
+        resp = asyncio.run(handle_info(None))  # pyright: ignore[reportArgumentType]
+        data = json.loads(resp.body)  # pyright: ignore[reportArgumentType]
         assert data["languages"]["zh"]["ner"] is True
         assert data["languages"]["en"]["ner"] is True
 
