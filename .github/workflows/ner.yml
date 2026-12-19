@@ -1,0 +1,49 @@
+name: NER model tests
+
+# Manual only: downloads the HanLP model and the spaCy model weights, then runs
+# the real-model tests the default suite deselects with `-m "not ner"`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ner-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable @ 2026-05-03
+      - name: Install package with NER extras
+        run: |
+          pip install maturin
+          pip install -e ".[dev,full]"
+          pip install "spacy[ja,ko]"
+      - name: Download spaCy models
+        run: |
+          for m in en_core_web_sm de_core_news_sm ja_core_news_sm ko_core_news_sm xx_ent_wiki_sm; do
+            python -m spacy download "$m"
+          done
+      - name: Run real-model NER tests
+        env:
+          # Fail loudly if a model is missing instead of letting the suite skip green.
+          ARGUS_REQUIRE_INTEGRATION_EXTRAS: spacy,hanlp,en_core_web_sm,de_core_news_sm,ja_core_news_sm,ko_core_news_sm,xx_ent_wiki_sm
+        run: pytest -m ner -q --junitxml=ner-results.xml
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ner-results
+          path: ner-results.xml
