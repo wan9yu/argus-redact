@@ -138,7 +138,7 @@ SENSITIVE_PI_NEW: frozenset[str] = (
 # target — a value-flip that silently added or dropped a GDPR-special type cannot
 # follow it. The literal includes nhs_number, a per-typedef override (a health
 # identifier that is GDPR Art.9 health data per Recital 35) — the same fragile
-# hand-seed pattern the HIPAA guard covers. ``test_gdpr_special_new_pin_matches_derived``
+# hand-seed pattern the HIPAA guard covers. ``test_gdpr_special_new_pin_should_match_derived``
 # proves this pin still equals what today's registry derives.
 GDPR_SPECIAL_NEW: frozenset[str] = frozenset(
     {
@@ -193,7 +193,7 @@ HIPAA_NEW: dict[str, str] = {
 # HIPAA categories carried on a per-typedef override (set on the intl typedef, NOT
 # the central ``_HIPAA_MAP``). Pinned so the hand-built ``HIPAA_NEW`` dict above can be
 # checked to still carry them — the same fragile hand-seed pattern as the GDPR pin.
-# ``test_hipaa_typedef_overrides_are_pinned`` is its guard.
+# ``test_hipaa_typedef_overrides_should_be_pinned`` is its guard.
 _HIPAA_TYPEDEF_OVERRIDES: dict[str, str] = {"nhs_number": "medical_record"}
 
 
@@ -469,14 +469,14 @@ DECISION_TABLE: dict[tuple[str, str], Decision] = {
 _REGISTERED_NAMES = {td.name for td in _TYPES}
 
 
-def test_covers_all_registered_types():
+def test_decision_table_should_cover_all_registered_types():
     """The table has exactly one entry per registered (lang, name)."""
     registered = {(td.lang, td.name) for td in _TYPES}
     assert set(DECISION_TABLE) == registered
     assert len(DECISION_TABLE) == 78, f"expected 78 registered types, got {len(DECISION_TABLE)}"
 
 
-def test_membership_frozensets_have_no_typos():
+def test_membership_frozensets_should_have_no_typos():
     """Every name in every membership frozenset is a real registered type name."""
     for label, names in (
         ("SENSITIVE_PI_NEW", SENSITIVE_PI_NEW),
@@ -490,7 +490,7 @@ def test_membership_frozensets_have_no_typos():
         assert not orphans, f"{label} references unregistered type names: {sorted(orphans)}"
 
 
-def test_new_pipl_equals_membership_rule():
+def test_new_pipl_should_equal_membership_rule():
     """Each new PIPL set is exactly the membership rule applied (catches hand-typos)."""
     for key, d in DECISION_TABLE.items():
         expected = pipl_new_for(d.name)
@@ -502,20 +502,20 @@ def test_new_pipl_equals_membership_rule():
         assert has_extra == d.sensitive_pi_member, f"{key}: member/article mismatch"
 
 
-def test_new_pipl_is_sorted_canonically():
+def test_new_pipl_should_be_sorted_canonically():
     """new_pipl is ordered by PIPL_SORT_ORDER (order-invariant diff target)."""
     for key, d in DECISION_TABLE.items():
         ranks = [PIPL_SORT_ORDER[a] for a in d.new_pipl]
         assert ranks == sorted(ranks), f"{key}: PIPL articles not canonically sorted"
 
 
-def test_base_sensitive_pi_is_never_dropped():
+def test_base_sensitive_pi_should_never_be_dropped():
     """The new membership is a superset of the frozen legacy base (never silent-
     downgrade a base member)."""
     assert PIPL_SENSITIVE_PI_LEGACY <= SENSITIVE_PI_NEW
 
 
-def test_every_member_has_a_pipl_art28_citation():
+def test_every_member_should_have_a_pipl_art28_citation():
     for key, d in DECISION_TABLE.items():
         if d.sensitive_pi_member:
             assert any(c.startswith("PIPL Art.28") for c in d.citations), (
@@ -524,7 +524,7 @@ def test_every_member_has_a_pipl_art28_citation():
             assert d.name in _MEMBER_BASIS, f"{key}: member missing a basis tag"
 
 
-def test_every_downgrade_has_a_citation_and_rationale():
+def test_every_downgrade_should_have_a_citation_and_rationale():
     """Every downgrade-set non-member carries an explicit, cited downgrade line."""
     downgrades = {k for k, d in DECISION_TABLE.items() if d.downgrade}
     for key in downgrades:
@@ -538,7 +538,7 @@ def test_every_downgrade_has_a_citation_and_rationale():
             assert d.sensitive_pi_member or d.downgrade, f"{key}: S≥3 neither member nor downgrade"
 
 
-def test_gdpr_dimensions_are_consistent_and_cited():
+def test_gdpr_dimensions_should_be_consistent_and_cited():
     for key, d in DECISION_TABLE.items():
         # Art.9 and Art.10 are mutually exclusive.
         assert not (d.new_gdpr_special and d.new_gdpr_art10), f"{key}: both Art.9 and Art.10"
@@ -548,7 +548,7 @@ def test_gdpr_dimensions_are_consistent_and_cited():
             assert any(c.startswith("GDPR Art.10") for c in d.citations), key
 
 
-def test_criminal_record_moves_from_art9_to_art10():
+def test_criminal_record_should_move_from_art9_to_art10():
     """OLD Art.9 (asserted against the FROZEN literal) → NEW Art.10."""
     for key, d in DECISION_TABLE.items():
         if d.name == "criminal_record":
@@ -559,7 +559,7 @@ def test_criminal_record_moves_from_art9_to_art10():
             assert d.new_gdpr_art10 is True, f"{key}: criminal_record must enter Art.10"
 
 
-def test_hipaa_deltas():
+def test_hipaa_deltas_should_match_expectations():
     """financial drops account_numbers; passport keeps certificate_number; itin gains
     other_unique_identifier (R); OLD asserted against the FROZEN literal; values valid."""
     for key, d in DECISION_TABLE.items():
@@ -577,25 +577,25 @@ def test_hipaa_deltas():
             assert any(c.startswith("HIPAA Safe Harbor") for c in d.citations), key
 
 
-def test_reconciled_name_pairs_agree():
+def test_reconciled_name_pairs_should_agree():
     """Reconciled synonyms land on the same sensitive-PI decision."""
     for a, b in (("ssn", "social_security"), ("passport", "us_passport")):
         assert (a in SENSITIVE_PI_NEW) == (b in SENSITIVE_PI_NEW), f"{a}/{b} disagree on membership"
 
 
-def test_newly_member_types_carry_a_risk_note():
+def test_newly_member_types_should_carry_a_risk_note():
     for key, d in DECISION_TABLE.items():
         newly = d.name in (SENSITIVE_PI_NEW - PIPL_SENSITIVE_PI_LEGACY)
         assert bool(d.risk_note) == newly, f"{key}: risk_note presence != newly-member status"
 
 
-def test_old_columns_cover_exactly_the_registered_types():
+def test_old_columns_should_cover_exactly_the_registered_types():
     """The frozen OLD snapshot has one entry per registered (lang, name) — no stale
     rows, no gaps (a gap already KeyErrors at table build, this catches stale extras)."""
     assert set(_OLD_COLUMNS) == {(td.lang, td.name) for td in _TYPES}
 
 
-def test_gdpr_special_new_pin_matches_derived():
+def test_gdpr_special_new_pin_should_match_derived():
     """The pinned GDPR Art.9 literal equals what today's registry derives (union of the
     category-name set AND per-typedef overrides, minus criminal_record which moves to
     Art.10). Catches a silent drift in the fragile hand-seeded special-category set.
@@ -608,7 +608,7 @@ def test_gdpr_special_new_pin_matches_derived():
     assert "nhs_number" in GDPR_SPECIAL_NEW, "per-typedef override nhs_number must be pinned"
 
 
-def test_hipaa_typedef_overrides_are_pinned():
+def test_hipaa_typedef_overrides_should_be_pinned():
     """Per-typedef HIPAA overrides (nhs_number) are present in the hand-built HIPAA_NEW
     dict — guards the same fragile hand-seed pattern as the GDPR pin."""
     for name, cat in _HIPAA_TYPEDEF_OVERRIDES.items():
@@ -617,7 +617,7 @@ def test_hipaa_typedef_overrides_are_pinned():
         )
 
 
-def test_legal_entity_types_are_explicit_downgrades():
+def test_legal_entity_types_should_be_explicit_downgrades():
     """Legal-entity registries (credit_code, cnpj) are cited non-member downgrades.
     Both names are members of the language-independent downgrade set
     (``_DOWNGRADE_NAMES`` = ``_DOWNGRADE_CITE`` ∪ ``_NON_NATURAL_PERSON``), independent
@@ -632,7 +632,7 @@ def test_legal_entity_types_are_explicit_downgrades():
             assert d.name in _DOWNGRADE_CITE, f"{name}: needs a downgrade citation"
 
 
-def test_cross_language_split_types_downgrade_in_every_language():
+def test_cross_language_split_types_should_downgrade_in_every_language():
     """Language-independent gate (v0.8.10): a type in the downgrade set downgrades in
     EVERY language it is registered under, even where that particular language's
     sensitivity never crossed the old per-language S≥3 threshold. The previous gate
@@ -654,7 +654,7 @@ def test_cross_language_split_types_downgrade_in_every_language():
         )
 
 
-def test_matches_decision_table():
+def test_decision_table_should_match_live_registry():
     """The value-flip gate: the LIVE registry classification equals the frozen
     NEW oracle columns for every registered type, across all four reviewed
     dimensions.
@@ -778,7 +778,7 @@ _EXPECTED_EXPLICIT_DOWNGRADES_SECTION = (
 )
 
 
-def test_rendered_explicit_downgrades_section_byte_parity():
+def test_rendered_explicit_downgrades_section_should_keep_byte_parity():
     """The v0.8.10 downgrade-gate refactor must not change the published
     transparency artifact — the "## Explicit downgrades" section of
     ``render_compliance_mappings()`` stays byte-identical to the pre-refactor

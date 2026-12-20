@@ -134,7 +134,7 @@ def test_get_person_threshold_should_return_0_8_when_intent_is_narrative():
     assert _core.get_person_threshold(hints) == py_get_person_threshold(hints)
 
 
-def test_get_person_threshold_should_default_to_0_8_when_neutral_or_empty():
+def test_get_person_threshold_should_default_to_0_8_when_neutral_empty():
     neutral = _core.produce_hints_l1([], "hello world")
     assert _core.get_person_threshold(neutral) == 0.8
     assert _core.get_person_threshold([]) == 0.8

@@ -92,7 +92,7 @@ def test_eep_number_should_survive_when_preceded_by_a_distractor_keyword():
     assert "C12345678" in out, f"distractor-prefixed eep wrongly redacted: {out!r}"
 
 
-def test_eep_should_not_match_when_the_second_letter_is_i_or_o():
+def test_eep_should_not_match_when_the_second_letter_is_neither_i_nor_o():
     """New-segment EEP excludes I/O in the second position."""
     for bad in ("往来港澳通行证CI1234567", "往来港澳通行证CO1234567"):
         out, _ = redact(bad, mode="fast", lang="zh")

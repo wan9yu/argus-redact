@@ -19,7 +19,7 @@ def br_patterns():
 
 class TestBrazilianPatterns:
     @parametrize_examples("br_patterns.json")
-    def test_should_match_or_reject_when_input(self, br_patterns, example):
+    def test_should_apply_expected_verdict_when_input(self, br_patterns, example):
         results, _ = match_patterns(example["input"], br_patterns)
         assert_pattern_match(results, example)
 

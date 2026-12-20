@@ -244,7 +244,7 @@ def test_resolve_models_should_read_env_selector(monkeypatch):
     ]
 
 
-def test_resolve_judge_should_use_provider_default_or_none(monkeypatch):
+def test_resolve_judge_should_use_provider_defaults_with_optional_none(monkeypatch):
     _clean_env(monkeypatch)
     or_judge = lp.resolve_judge(lp.resolve_provider("openrouter"))
     poe_judge = lp.resolve_judge(lp.resolve_provider("poe"))

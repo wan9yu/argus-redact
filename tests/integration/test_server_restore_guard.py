@@ -146,7 +146,7 @@ def test_restore_strict_should_return_400_when_value_is_not_a_bool(client, bad_s
     assert "strict" in resp.json().get("error", "")
 
 
-def test_restore_guard_should_preserve_semantics_when_bool_or_omitted(client):
+def test_restore_guard_should_preserve_semantics_when_bool_omitted(client):
     """The fix is surgical: guard true/false and an omitted key keep v0.8.0 meaning."""
     # guard=False → legacy plain substitution, empty events (unchanged).
     r_false = client.post(

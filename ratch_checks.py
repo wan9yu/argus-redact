@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from ratch.checks.ai_signatures import NoAiSignatures
 from ratch.checks.autoclose import NoAutocloseKeywords
+from ratch.checks.bdd_conventions import BddTestConventions
 from ratch.checks.circular_import import NoCircularImport
 from ratch.checks.confined_import import ConfinedImport
 from ratch.checks.conflict_markers import NoConflictMarkers
@@ -50,6 +51,7 @@ CHECKS = [
     NoAiSignatures(patterns=_AI_ATTRIBUTION),
     NoAutocloseKeywords(rng=_HISTORY_BASELINE),
     # Tree debris / test hygiene.
+    BddTestConventions(prefix="test_", require_when=False, blank_blocks=0),
     NoConflictMarkers(),
     NoVacuousAssert(),
     NoHashNamedTest(),

@@ -55,7 +55,7 @@ def test_hipaa_phi_categories_should_cover_every_registered_type():
     assert set(HIPAA_PHI_CATEGORIES.keys()) == expected
 
 
-def test_hipaa_phi_categories_should_store_values_as_str_or_none():
+def test_hipaa_phi_categories_should_store_nullable_string_values():
     for name, category in HIPAA_PHI_CATEGORIES.items():
         assert category is None or isinstance(category, str), (
             f"{name!r} HIPAA category is {type(category).__name__}"

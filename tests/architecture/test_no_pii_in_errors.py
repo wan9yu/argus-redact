@@ -78,7 +78,7 @@ class TestOllamaHostValidatorSourceNeverInterpolatesRawBaseUrl:
             "raised message — use parsed.scheme / host instead"
         )
 
-    def test_validate_ollama_host_messages_should_reference_scheme_or_host(self):
+    def test_validate_ollama_host_messages_should_reference_scheme_and_host(self):
         # Positive control: the guard above only means something if the
         # function's raise messages actually reference SOMETHING derived from
         # the URL (scheme/host) — otherwise "no {base_url" could pass by

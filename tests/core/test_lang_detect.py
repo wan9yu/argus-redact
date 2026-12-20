@@ -83,7 +83,7 @@ class TestDetectLanguagesLatinThreshold:
         assert "en" not in result
         assert "zh" in result
 
-    def test_should_add_en_when_three_or_more_latin_letters(self):
+    def test_should_add_en_when_at_least_three_latin_letters(self):
         from argus_redact.pure.lang_detect import detect_languages
 
         result = detect_languages("客户Apple公司")  # 5 Latin chars

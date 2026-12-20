@@ -192,7 +192,7 @@ def test_every_decision_should_have_a_known_state():
             assert d.state in (EMIT, WITHHELD), f"{face}.{name} has unknown state {d.state!r}"
 
 
-def test_field_set_gate_should_reject_incomplete_or_stale_tables():
+def test_field_set_gate_should_reject_incomplete_and_stale_tables():
     """Positive control. The field-set gate passes today only because the table is
     complete, which on its own is an unfalsifiable green — so prove it rejects both
     a missing decision and a decision about a field that does not exist.
@@ -294,5 +294,5 @@ def test_mcp_assess_envelope_should_match_the_contract():
 
     with _quiet_security_warnings():
         result = asyncio.run(_run())
-    payload = json.loads(result.content[0].text)
+    payload = json.loads(result.content[0].text)  # pyright: ignore[reportAttributeAccessIssue]
     assert set(payload) == declared_wire_keys(MCP_ASSESS)

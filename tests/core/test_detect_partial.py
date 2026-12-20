@@ -34,7 +34,7 @@ class TestLastBoundaryIndex:
         assert _last_boundary_index("a@bcd.") == -1  # intra-entity dot, not a boundary
         assert _last_boundary_index("a@bcd.com listening") == -1  # '.' before 'c'
 
-    def test_boundary_index_should_count_boundary_when_cjk_or_newline_at_end(self):
+    def test_boundary_index_should_count_boundary_when_cjk_newline_at_end(self):
         # CJK full-width punctuation and \n never appear inside ASCII entities and
         # CJK sentences carry no trailing space, so they count even at buffer end.
         assert _last_boundary_index("你好。世界") == 3  # boundary after 。

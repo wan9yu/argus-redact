@@ -83,7 +83,7 @@ def test_realistic_strategy_should_redact_when_salt_comes_from_env_var(monkeypat
     assert "13912345678" not in redacted
 
 
-def test_resolve_salt_should_raise_when_no_seed_or_env_var(monkeypatch):
+def test_resolve_salt_should_raise_when_seed_env_var_absent(monkeypatch):
     """Unit test: ``_resolve_salt`` raises when both seed and env are absent."""
     monkeypatch.delenv("ARGUS_REDACT_PSEUDONYM_SALT", raising=False)
     import argus_redact._core as _core

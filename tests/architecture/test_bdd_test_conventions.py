@@ -33,10 +33,19 @@ _SELF = Path(__file__).name
 _TestFn = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
+def _is_test_module(path: Path) -> bool:
+    name = path.name
+    return name.endswith(".py") and (
+        name.startswith("test_") or name.endswith("_test.py") or name.startswith("decision_table_")
+    )
+
+
 def _test_functions() -> list[tuple[Path, ast.FunctionDef | ast.AsyncFunctionDef, str]]:
     out: list[tuple[Path, ast.FunctionDef | ast.AsyncFunctionDef, str]] = []
-    for f in TESTS.rglob("test_*.py"):
+    for f in TESTS.rglob("*.py"):
         if "__pycache__" in str(f) or "node_modules" in str(f) or f.name == _SELF:
+            continue
+        if not _is_test_module(f):
             continue
         src = f.read_text(encoding="utf-8")
         tree = ast.parse(src)
@@ -65,11 +74,27 @@ def test_every_test_should_carry_should_in_its_name() -> None:
 _SECTION_LABEL = re.compile(r"#\s*(given|when|then|arrange|act|assert)\b", re.IGNORECASE)
 
 
+def test_every_test_should_use_disjunction_free_names() -> None:
+    functions = _test_functions()
+    offenders = [
+        f"{f.relative_to(TESTS.parent)}::{node.name}"
+        for f, node, _ in functions
+        if "or" in node.name.split("_")
+    ]
+
+    assert functions, "vacuity guard: no test functions scanned"
+    assert not offenders, (
+        "test names must not carry a bare `or` segment; use a positive description "
+        "or a single outcome per test:\n" + "\n".join(sorted(offenders))
+    )
+
+
 def test_test_bodies_should_omit_section_label_comments() -> None:
     offenders: list[str] = []
     for f, node, src in _test_functions():
         lines = src.splitlines()
-        for i in range(node.body[0].lineno - 1, node.end_lineno):
+        end = node.end_lineno or node.lineno
+        for i in range(node.body[0].lineno - 1, end):
             if _SECTION_LABEL.search(lines[i]):
                 offenders.append(f"{f.relative_to(TESTS.parent)}:{i + 1}: {lines[i].strip()}")
 
@@ -87,7 +112,7 @@ def _body_start_line(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
         and isinstance(first.value, ast.Constant)
         and isinstance(first.value.value, str)
     ):
-        return first.end_lineno + 1  # skip a leading docstring
+        return (first.end_lineno or first.lineno) + 1  # skip a leading docstring
     return node.body[0].lineno
 
 
@@ -103,7 +128,7 @@ def test_nontrivial_test_bodies_should_be_grouped_with_blank_lines() -> None:
     offenders: list[str] = []
     for f, node, src in _test_functions():
         lines = src.splitlines()
-        span = lines[_body_start_line(node) - 1 : node.end_lineno]
+        span = lines[_body_start_line(node) - 1 : (node.end_lineno or node.lineno)]
         code = [ln for ln in span if ln.strip() and not ln.strip().startswith("#")]
         blanks = [ln for ln in span if not ln.strip()]
         statements = [

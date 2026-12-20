@@ -34,7 +34,7 @@ class TestCardRedactedInNonEnZhScripts:
             "카드번호 4111-1111-1111-1111",  # ko, hangul
         ],
     )
-    def test_pan_should_be_redacted_when_script_is_ja_or_ko(self, text):
+    def test_pan_should_be_redacted_when_script_is_ja_ko(self, text):
         redacted, _ = redact(text, lang="auto", mode="fast", salt=42)
         assert PAN not in redacted
         assert PAN_DIGITS not in redacted.replace("-", "")

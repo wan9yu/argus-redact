@@ -127,7 +127,7 @@ def test_zh_reserved_pool_member_should_never_map_to_itself(name):
     assert fake in _core.reserved_person_names_zh(), f"fake {fake!r} not in reserved pool"
 
 
-def test_en_reserved_pool_should_not_include_james_smith_or_bob_loblaw():
+def test_en_reserved_pool_should_exclude_james_smith_bob_loblaw():
     """v0.6.1: ``James Smith`` (statistically the most common US first+last)
     and ``Bob Loblaw`` (real name + sitcom reference) removed."""
     en_pool = _core.reserved_person_names_en()

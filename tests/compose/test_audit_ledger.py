@@ -38,7 +38,7 @@ def test_verify_should_return_false_when_an_entry_is_tampered():
     assert led.verify() is False
 
 
-def test_verify_should_return_false_when_an_entry_is_reordered_or_dropped():
+def test_verify_should_return_false_when_an_entry_is_dropped():
     led = _ledger()
     led.append("redact", type_counts={"person": 1})
     led.append("restore", type_counts={})

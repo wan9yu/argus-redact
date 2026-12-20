@@ -20,7 +20,7 @@ class TestParseStrategyOverride:
         out = _parse_strategy_override("phone:realistic,address:remove")
         assert out == {"phone": "realistic", "address": "remove"}
 
-    def test_parse_strategy_override_should_return_none_when_input_is_empty_or_none(self):
+    def test_parse_strategy_override_should_return_none_when_input_is_empty_none(self):
         from argus_redact.cli.main import _parse_strategy_override
 
         assert _parse_strategy_override(None) is None
@@ -39,7 +39,7 @@ class TestParseStrategyOverride:
             _parse_strategy_override("phone")
         assert "phone" in str(exc.value)
 
-    def test_parse_strategy_override_should_raise_value_error_when_type_or_strategy_is_empty(self):
+    def test_parse_strategy_override_should_raise_value_error_when_either_component_is_empty(self):
         from argus_redact.cli.main import _parse_strategy_override
 
         with pytest.raises(ValueError):

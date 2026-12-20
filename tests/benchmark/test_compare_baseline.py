@@ -88,7 +88,7 @@ def test_check_provenance_should_flag_a_problem_when_python_minor_mismatches() -
 
 @pytest.mark.parametrize("which", ["current", "baseline"])
 @pytest.mark.parametrize("bad_commit", [None, "", "unknown"])
-def test_check_provenance_should_flag_a_problem_when_commit_is_missing_or_unknown(
+def test_check_provenance_should_flag_a_problem_when_commit_is_missing_unknown(
     which: str, bad_commit: str | None
 ) -> None:
     current = _current()
