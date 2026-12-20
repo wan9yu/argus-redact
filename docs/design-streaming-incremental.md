@@ -26,7 +26,7 @@ under the consumer's control (most streaming LLM clients).
 
 ## Algorithm
 
-We commit to detect on **complete sentence prefixes**, identified by a fixed
+Detection runs on **complete sentence prefixes**, identified by a fixed
 boundary set:
 
 ```
@@ -63,7 +63,7 @@ A "true" byte-level partial regex state machine would track every pattern's
 intermediate match state and emit entities the moment they're complete. It
 would have lower latency on token streams without punctuation.
 
-We rejected it for v0.5.7 because:
+Rejected for v0.5.7 because:
 
 - **Implementation cost**: Python's `re` module doesn't support partial
   matching natively. A full state-machine approach requires either the

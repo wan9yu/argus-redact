@@ -61,7 +61,7 @@
   caller's own key's original for a pseudonym the caller minted, never a cross-scope or
   cross-session leak. It surfaces whenever a pseudonym abuts other content with no
   delimiter between them.
-- **Why we won't fix**: a token-boundary check was implemented and **rejected**. Chinese
+- **Why not fixed**: a token-boundary check was implemented and **rejected**. Chinese
   masked output is often delimiter-free by construction (`P-61961138****8000有事找他` —
   a pseudonym directly followed by CJK text with no separator), so a boundary check would
   make that a *non-match* and leave the pseudonym unrestored. Even a maximal-munch
@@ -89,7 +89,7 @@
 - **Who is affected**: zh callers whose input states an occupation directly after `职业`
   with no separator (continuous prose using `是`/`为` rather than punctuation between the
   cue and the value).
-- **Why we won't fix**: this release derives its capability table from live
+- **Why not fixed**: this release derives its capability table from live
   `redact()` probes and is scoped to declaring current detector behaviour, not changing
   it — the capability table's own tests deliberately don't assert the exact captured text
   for this cell so the defect isn't locked in as intended behaviour by a test. Correcting
@@ -125,7 +125,7 @@
 - **Who is affected**: zh callers relying on exact `organization`/`school` span boundaries,
   on redacting every possible org/school name, or on minimising over-redaction of business
   prose that happens to contain a legal suffix.
-- **Why we won't fix (now)**: distinguishing a proper name from a content-word prefix — or a
+- **Why not fixed (now)**: distinguishing a proper name from a content-word prefix — or a
   two-character brand from a generic phrase — by rule alone is the inherent limit of a
   suffix-based detector. Tightening the gate to catch (3) re-admits the prose false-positives
   the validator exists to remove, and risks real names that contain a generic char (e.g.
@@ -152,7 +152,7 @@
 - **Who is affected**: English callers on `mode="ner"` / `"auto"` whose text opens with a
   capitalized verb that spaCy's small model associates with organisation-shaped context.
   `mode="fast"` never runs spaCy, so it is not affected by this failure mode.
-- **Why we won't fix**: as above — this release's capability probing surfaced the
+- **Why not fixed**: as above — this release's capability probing surfaced the
   defect but is scoped to declaring current behaviour, not changing it. A fix sits inside
   the Layer 2 English NER adapter and would need its own release with its own
   recall/precision measurement, on top of English `mode="ner"` already being documented
@@ -177,7 +177,7 @@
   recognizers. The vocabulary is the caller's own — this is not a channel an
   input can steer, unlike the layer-3 one closed in v0.8.8, where the string
   came from a model that untrusted text can prompt-inject.
-- **Why we won't fix (yet)**: the fix that worked for layer 3 — a closed
+- **Why not fixed (yet)**: the fix that worked for layer 3 — a closed
   allowlist at the birth site, mirroring the `_TYPE_MAP` every Layer-2 NER
   adapter applies — does not transfer. Layer 3's vocabulary is fixed by
   argus's own prompt; a Presidio caller's is theirs to define, and an allowlist
@@ -265,7 +265,7 @@
 Each entry follows three lines:
 
 - **What** — one-sentence description of the constraint.
-- **Why we won't fix** — the design / external trade-off it reflects.
+- **Why not fixed** — the design / external trade-off it reflects.
 - **What you should do** — caller-side mitigation.
 
 ### `AuditLedger` is caller-persisted and keyless by default
@@ -277,7 +277,7 @@ Each entry follows three lines:
   SHA-256 for chaining, which provides append-only integrity (detects interior
   modification, reorder, deletion) but **not** forge-resistance: an adversary who
   controls the ledger store can recompute the entire chain from scratch.
-- **Why we won't fix**: Mandatory I/O would impose a storage dependency on every
+- **Why not fixed**: Mandatory I/O would impose a storage dependency on every
   caller, including those running argus in-process or in short-lived containers.
   The correct persistence and key-management strategy varies too widely across
   deployment contexts to embed in the library.
@@ -296,7 +296,7 @@ Each entry follows three lines:
   pseudonym or which danger pattern. `out_of_scope_pseudonym` says how many
   pseudonyms were withheld, not which pseudonym codes. Before v0.8.8 both
   carried the full specifics.
-- **Why we won't fix**: `injection_suspected`'s hint strings embed a pseudonym
+- **Why not fixed**: `injection_suspected`'s hint strings embed a pseudonym
   code — which under the default `mask` strategy carries part of the original
   — and, for the proximity check, the raw regex match from the model's reply,
   up to roughly 200 characters of attacker-influenced text; the event is
@@ -323,7 +323,7 @@ Each entry follows three lines:
   - Multimodal redaction (vision, audio, file uploads)
   - Tool-use / function-calling cross-turn state machines
   - Token-by-token streaming (sentence-buffered is the upper bound; see `docs/design-streaming-incremental.md`)
-- **Why we won't fix**: each requires an NLP/LLM-mediated solution incompatible with the primitive's "small core, deterministic, audited, fast" SLA. Trying to own them would balloon the surface area beyond single-maintainer capacity. See [architecture-layers.md](architecture-layers.md) for the layered identity argus-redact has codified.
+- **Why not fixed**: each requires an NLP/LLM-mediated solution incompatible with the primitive's "small core, deterministic, audited, fast" SLA. Trying to own them would balloon the surface area beyond single-maintainer capacity. See [architecture-layers.md](architecture-layers.md) for the layered identity argus-redact has codified.
 - **What you should do**: use the `pseudonym` strategy (`P-NNNNN`-style codes; LLMs treat them opaquely, fewer variants) for higher restore fidelity; use the `compose` layer's `prompt_anchor()` and `expand_aliases()` (namespace stubs since v0.6.7; helpers ship v0.6.9) for best-effort coverage of common variants; or run a downstream coref-aware gateway (e.g., Argus Gateway) for fuller semantic round-trip.
 
 ### Contextual-integrity judgment is out of scope — argus redacts mandatory/structural PII
@@ -333,7 +333,7 @@ Each entry follows three lines:
   It does **not** make **contextual-integrity** judgments: whether a given datum is a
   privacy violation depending on *who* holds it, *why*, and *in what context* (a phone
   number in a medical record vs a public directory).
-- **Why we won't fix**: contextual judgment is inherently subjective and LLM-mediated —
+- **Why not fixed**: contextual judgment is inherently subjective and LLM-mediated —
   human annotators agree ~89% on mandatory redactions but only ~48% on contextual ones
   (RedactionBench, Brynjólfsson et al. 2026, arXiv:2606.18782, grounded in Nissenbaum's
   contextual-integrity theory). A deterministic, audited, fast primitive cannot and
@@ -346,7 +346,7 @@ Each entry follows three lines:
 ### Force-rebuild on major version pin bump
 
 - **What**: Upgrading the argus-redact pin across a major version boundary (e.g., `0.5.x` → `0.6.0`) requires a clean rebuild of any caller cache that holds pseudonym mappings.
-- **Why we won't fix**: cryptographic derivation chain changes (salt schema, KDF, pseudonym seeding) across major versions are by design — they fix security vulnerabilities or close known issues. Pseudonym tokens generated under one chain cannot be reproduced under another, so cached mapping tables become incoherent.
+- **Why not fixed**: cryptographic derivation chain changes (salt schema, KDF, pseudonym seeding) across major versions are by design — they fix security vulnerabilities or close known issues. Pseudonym tokens generated under one chain cannot be reproduced under another, so cached mapping tables become incoherent.
 - **What you should do**: when bumping a major version, force a clean rebuild of any docker image / build cache / persisted key store. A downstream project hit a cache-induced false-green on a `0.5.x` → `0.6.0` bump: local dev held stale 0.5.x mappings while the fresh CI build saw real 0.6.0 behavior, and the mismatch surfaced only because CI didn't share the dev cache. Pin to `>=0.6.4` if you saw those symptoms.
 
 ### `199-99` mobile sub-segment requires annual review
@@ -354,7 +354,7 @@ Each entry follows three lines:
 - **What**: The realistic-mode `199-99-XXXXXX` mobile range relies on this
   sub-segment remaining unassigned by 工信部 (MIIT). Numbering plans are revised
   periodically.
-- **Why we won't fix**: External regulatory authority controls this allocation.
+- **Why not fixed**: External regulatory authority controls this allocation.
   argus-redact cannot anticipate when (or whether) it will be assigned.
 - **What you should do**: Re-verify against MIIT public allocations annually.
   If the sub-segment gets assigned, switch to a different unassigned sub-segment.
@@ -369,7 +369,7 @@ Each entry follows three lines:
 - **What**: Re-redacting realistic output (`downstream_text` from
   `redact_pseudonym_llm`) would silently corrupt the key dict — the same fake
   value would map to two different originals.
-- **Why we won't fix**: This is intrinsic to deterministic-fake redaction.
+- **Why not fixed**: This is intrinsic to deterministic-fake redaction.
   Detecting "is this input already faked?" precisely would require a marker
   channel that defeats the purpose.
 - **What you should do**: `redact_pseudonym_llm` raises `PseudonymPollutionError`
@@ -381,7 +381,7 @@ Each entry follows three lines:
   `999-XX-XXXX` SSN) but is synthetic by design. Persisting it in
   customer / business records causes data pollution that's hard to detect
   post-hoc.
-- **Why we won't fix**: This is an operational constraint, not a code
+- **Why not fixed**: This is an operational constraint, not a code
   property. The library cannot enforce how downstream systems persist its
   output.
 - **What you should do**: Always pair `downstream_text` with the key dict.
@@ -391,7 +391,7 @@ Each entry follows three lines:
 ### HanLP model size (~500MB)
 
 - **What**: The Chinese NER backend (HanLP) ships a ~500MB model file.
-- **Why we won't fix**: Smaller character-level models tested produced
+- **Why not fixed**: Smaller character-level models tested produced
   unacceptable quality. The full model is the smallest with usable recall.
 - **What you should do**: Use `mode="fast"` (regex + L1b person scoring) for
   production paths where model size matters; reserve `mode="ner"` for
@@ -401,7 +401,7 @@ Each entry follows three lines:
 
 - **What**: First Layer-3 call after process start has a 10-20 second
   initialization cost as the local LLM model loads into memory.
-- **Why we won't fix**: Inherent to local-LLM model loading.
+- **Why not fixed**: Inherent to local-LLM model loading.
 - **What you should do**: Warm up Layer 3 at process start by calling
   `redact()` with `mode="auto"` on a no-op input. Subsequent calls are cached.
 
@@ -409,7 +409,7 @@ Each entry follows three lines:
 
 - **What**: The full-stack Docker image (regex + NER + L3 + benchmark) is
   ~5GB.
-- **Why we won't fix**: PyTorch + transformer model weights dominate the
+- **Why not fixed**: PyTorch + transformer model weights dominate the
   size; multi-stage build is already applied.
 - **What you should do**: For deployments that don't need Layer 3, use the
   fast-mode subset image (no PyTorch — typically <1GB).
@@ -422,7 +422,7 @@ Each entry follows three lines:
   reports a result *after* the code is already on `main`. A red run makes `main`
   visibly red; it does not prevent the commit that caused it, and nothing mechanically
   stops a subsequent push or a release tag on top of it.
-- **Why we won't fix**: required status checks only bind changes that arrive through a
+- **Why not fixed**: required status checks only bind changes that arrive through a
   pull request, so enabling them means adopting a PR-gated flow — a change to how the
   project is developed, not a settings toggle. For a single-maintainer, trunk-based
   repo the cost (every change round-trips through a PR and waits on the full matrix)
@@ -476,7 +476,7 @@ release.
   when the current run's `platform` or `python` (major.minor) doesn't match
   the baseline's, or when either side is missing a `commit` provenance label —
   so a red run here is not necessarily a real performance regression.
-- **Why we won't fix**: a fixed absolute threshold is the simplest reliable
+- **Why not fixed**: a fixed absolute threshold is the simplest reliable
   regression signal; an auto-/relative baseline would mask the regressions the
   gate exists to catch. The gate runs on PRs, on pushes to `main`, and — as a
   reusable `workflow_call` from `release.yml` — on release tags too, where it
@@ -504,7 +504,7 @@ release.
   entities** (person, location, address), which depend on noisy NER. In English,
   `mode="ner"` can *reduce* precision — spaCy `en_core_web_sm` over-tags `person`
   on prose — so `mode="fast"` is the recommended floor for English.
-- **Why we won't fix**: high-precision free-text English entity detection needs a
+- **Why not fixed**: high-precision free-text English entity detection needs a
   model-grade NER that the "small core, deterministic, audited, fast" SLA does not
   carry. The L2 person evidence gate (single-sourced with the L1 gate) filters the
   worst spaCy false positives, but L2 spans lack L1's surname-pool anchor, so a
@@ -523,7 +523,7 @@ release.
   and date-plausibility (the digit pattern must decode to a real month/day)
   only — there is no mod-11 checksum gate on the trailing digits, unlike
   several other national-ID validators.
-- **Why we won't fix**: post-2020 Korean RRNs randomize the trailing digits by
+- **Why not fixed**: post-2020 Korean RRNs randomize the trailing digits by
   policy, so a checksum computed against the pre-2020 scheme would reject a
   genuine current-issue RRN — a false *negative* that leaves real PII
   unredacted. Format plus date-plausibility is the recall-safe choice for a
@@ -538,7 +538,7 @@ release.
   a couple of structural constraints (e.g., leading-digit rules) but do not
   implement the full public check-digit algorithm (Aadhaar's Verhoeff digit,
   the German Steuer-ID's pairwise-sum check).
-- **Why we won't fix**: over-redaction is the fail-safe direction here — a
+- **Why not fixed**: over-redaction is the fail-safe direction here — a
   malformed number of the right shape and length is still redacted rather
   than leaked. Implementing and maintaining the full checksum for every
   national scheme is a long tail; where the format-only validator already
@@ -558,7 +558,7 @@ release.
   signal (a cue word, an honorific, nearby person-identifying PII, …) before a
   candidate is redacted at Layer 1. A bare surname or region name with zero
   corroborating evidence is deliberately left unredacted at this layer.
-- **Why we won't fix**: this is a precision/recall tradeoff, not an oversight.
+- **Why not fixed**: this is a precision/recall tradeoff, not an oversight.
   Bare surnames and region names appear constantly in ordinary prose that
   isn't about a specific person (`王先生做的很好` vs `我姓王`); redacting every
   occurrence would over-redact common prose. Candidates with no evidence are
@@ -586,7 +586,7 @@ release.
   `flush()` drops the hold and detects what is still buffered; it does not
   rewrite a head already emitted. An incomplete `eyJ` can still be emitted on
   that drain.
-- **Why we won't fix**: The ceiling stops boundary-less input from growing the
+- **Why not fixed**: The ceiling stops boundary-less input from growing the
   buffer without a limit. An in-flight opener raises the 4096 base by a fixed
   extra, and past that raised ceiling the stream drains instead of waiting for
   the run to close. The drain snaps back to the opener only when a safe cut

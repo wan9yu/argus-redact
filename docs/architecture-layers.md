@@ -66,7 +66,7 @@ trustworthy. UX/integration concerns live downstream.
 
 ---
 
-## Layer 1: Primitive — what we promise
+## Layer 1: Primitive — the contract
 
 The primitive layer is `argus_redact.{redact, restore, assess_risk}` and the
 underlying `specs` registry plus the **PRvL evaluation standard**
@@ -253,7 +253,7 @@ Does it intervene at LLM input/output but is stateless?
 ```
 
 When in doubt, **default to compose** rather than primitive. The primitive's
-contract is precious; we don't expand it lightly.
+contract is precious; it is not expanded lightly.
 
 ---
 

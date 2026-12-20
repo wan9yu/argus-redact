@@ -36,7 +36,7 @@ The threat model above covers whether the redaction itself is cryptographically
 sound. This section covers a different question: when you send redacted text to a
 **cloud LLM provider**, what does the provider learn?
 
-### Wording we use (and avoid)
+### Preferred wording (and avoided wording)
 
 Under GDPR (Recital 26) and China PIPL (Art. 4, 73), pseudonymized data is still
 personal data — pseudonymization is NOT anonymization. So argus-redact does not

@@ -1,8 +1,8 @@
 # Contributing to argus-redact
 
-Thank you for your interest! argus-redact is an open-source PII encryption tool and we welcome contributions of all kinds.
+Thank you for your interest! argus-redact is an open-source PII encryption tool, and contributions of all kinds are welcome.
 
-Please read our [Code of Conduct](CODE_OF_CONDUCT.md). For security issues, see [SECURITY.md](SECURITY.md) — **do not open public issues for vulnerabilities**.
+Please read the [Code of Conduct](CODE_OF_CONDUCT.md). For security issues, see [SECURITY.md](SECURITY.md) — **do not open public issues for vulnerabilities**.
 
 ## Scope
 
@@ -98,7 +98,7 @@ Add realistic test cases to `tests/fixtures/realistic_scenarios.json`. Each case
 
 ### Add a Benchmark Dataset
 
-We evaluate against public PII datasets via the `tests/benchmark/` framework. Adding a new dataset:
+Evaluation uses public PII datasets via the `tests/benchmark/` framework. Adding a new dataset:
 
 1. Create `tests/benchmark/adapters/your_dataset.py`
 2. Implement `DatasetAdapter.load()` → normalize to `Sample(text, lang, entities)`
@@ -109,7 +109,7 @@ See [Benchmarks](tests/benchmark/README.md) for details and existing adapters.
 
 ### Add a Framework Integration
 
-We have LangChain, LlamaIndex, FastAPI, Presidio, MCP. Missing:
+Existing integrations: LangChain, LlamaIndex, FastAPI, Presidio, MCP. Missing:
 - CrewAI tool
 - Haystack pipeline
 
@@ -229,7 +229,7 @@ Contributions that lower it are explicitly welcomed:
   PyO3 + fancy-regex expertise is rare in the current contributor pool.
 - **Sub-area owners** — language packs, integrations, and benchmark adapters can
   be owned end-to-end. Open an issue tagged `governance` describing the area you
-  want and we'll add you to `CODEOWNERS` for that path.
+  want; maintainers can add you to `CODEOWNERS` for that path.
 - **Release shadow** — the release pipeline is documented above; a second person
   who has run it once gives the project a real bus factor of 2.
 

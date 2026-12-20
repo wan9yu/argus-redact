@@ -227,7 +227,7 @@ A: 限制 #2。逐 chunk restore 在长假名跨 chunk 时会漏。修复办法:
 A: Argus Gateway 是企业级网关 (多租户 / 策略 / 审计 / RBAC)。本 recipe 是单
 用户单机临时方案。两个产品, 互补。
 
-**Q: 我能同时跑多个实例对接不同上游吗?**
+**Q: 能否同时跑多个实例对接不同上游?**
 A: 可以。一个 terminal `PORT=11434 UPSTREAM_BASE=...DeepSeek... python ...`,
 另一个 terminal `PORT=11435 UPSTREAM_BASE=...OpenAI...`。
 
@@ -235,12 +235,12 @@ A: 可以。一个 terminal `PORT=11434 UPSTREAM_BASE=...DeepSeek... python ...`
 A: 跟 Ollama 默认端口对齐, 本地 LLM 习惯。⚠️ **如果你本机有 Ollama 在跑,
 11434 被占, 代理会启动失败**。用 `PORT=11435` 或其他端口覆盖。
 
-**Q: 我能不能监听 `0.0.0.0` 让局域网设备也用?**
+**Q: 能否监听 `0.0.0.0` 让局域网设备也用?**
 A: **不能**。代理没鉴权。任何在你网络上的人都能用你的上游 API key + 看 PII
 流。坚持 `127.0.0.1` (默认)。要对外暴露 → 用 `argus_redact[serve]` 带认证
 模式, 或上 Argus Gateway。
 
-**Q: 本地知识库怎么搭? recipe 帮我做 RAG 吗?**
+**Q: 本地知识库怎么搭? recipe 会做 RAG 吗?**
 A: **不做**。recipe 只是 PII 守门员, 不管 RAG。如果你要本地知识库:
 1. 用 chromadb / sqlite-vss / llamaindex 之类的本地向量库自己建索引
 2. retrieve 时把 retrieved chunks 拼进 prompt
@@ -267,7 +267,7 @@ RAG 的部分用社区现成工具, 代理只在第 4 步插一脚。
    小, argus-redact 主仓内联维护没问题。
 
 要表达兴趣: 在 GitHub 上开 issue, tag `[recipe-proxy]`, 简短说明你的 use
-case。我们追踪这些信号。
+case。项目会追踪这些信号。
 
 ---
 

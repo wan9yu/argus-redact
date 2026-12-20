@@ -220,13 +220,13 @@ A: Limitation #2. Per-chunk restore can split a pseudonym across two SSE chunks.
 **Q: How does this relate to Argus Gateway?**
 A: Argus Gateway is an enterprise gateway with multi-tenant, policy, audit, RBAC. This recipe is single-user single-machine ephemeral. Different products, complementary.
 
-**Q: Can I run multiple instances on different ports for different upstreams?**
+**Q: Can multiple instances run on different ports for different upstreams?**
 A: Yes. `PORT=11434 UPSTREAM_BASE=...DeepSeek... python local-cli-proxy.py` in one terminal, `PORT=11435 UPSTREAM_BASE=...OpenAI...` in another.
 
 **Q: Why port 11434?**
 A: Matches Ollama's default local-LLM port for muscle memory. ⚠️ If you have Ollama running, port 11434 is taken — the proxy will fail to bind. Override with `PORT=11435` or similar.
 
-**Q: Should I run this on `0.0.0.0` so my LAN devices can use it?**
+**Q: Should this run on `0.0.0.0` so LAN devices can use it?**
 A: **No.** It has no auth. Anyone on your network would have access to your upstream API key + the PII flow. Stick to `127.0.0.1` (the default). If you need network exposure, wrap with `argus_redact[serve]`'s auth mode or use Argus Gateway.
 
 ---
@@ -234,7 +234,7 @@ A: **No.** It has no auth. Anyone on your network would have access to your upst
 ## Graduation signals / 升级触发条件
 
 This recipe lives in `docs/recipes/` as cookbook code — copy, modify, run. It's
-NOT a maintained product. If the use case becomes load-bearing, we'd consider:
+NOT a maintained product. If the use case becomes load-bearing, options to consider:
 
 1. **Spin out as `argus-proxy` standalone repo** with `pip install argus-proxy`,
    release pipeline, CI, etc. Trigger: ≥5 GitHub issues asking for it as a
@@ -247,7 +247,7 @@ NOT a maintained product. If the use case becomes load-bearing, we'd consider:
    Recipe is small enough to maintain inline with argus-redact itself.
 
 To register interest: open a GitHub issue with `[recipe-proxy]` tag and a brief
-description of your use case. We track these.
+description of your use case. These signals are tracked.
 
 ---
 

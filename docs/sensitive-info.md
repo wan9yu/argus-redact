@@ -2,9 +2,9 @@
 
 ## Vision
 
-argus-redact is the **privacy layer between you and AI**. Our goal is not just regulatory compliance — it's ensuring every person can use AI without exposing their identity.
+argus-redact is the **privacy layer between you and AI**. The goal is not just regulatory compliance — it is ensuring every person can use AI without exposing their identity.
 
-We evaluate privacy from **your perspective**, not a regulator's:
+Privacy is evaluated from **your perspective**, not a regulator's:
 
 ```
 Safe      — nothing about you is exposed
@@ -13,7 +13,7 @@ Danger    — can narrow down to you specifically
 Exposed   — directly identifies you
 ```
 
-Three promises guide everything we build:
+Three promises guide the design:
 
 | Promise | Question | Measure |
 |---------|----------|---------|

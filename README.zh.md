@@ -36,7 +36,7 @@ pip install argus-redact
 | 🧠 | **可用** — AI 仍然能理解你的意图 | 假名替换保留语义和上下文 |
 | 🔄 | **可逆** — 字符串级逆替换, 按消息独立 key | LLM 原样引用假名时一行 `restore()` 还原; LLM 改写 / 称谓变体由 [compose 层](docs/architecture-layers.md) best-effort 处理 |
 
-其他工具会**永久销毁** PII；argus-redact 是用一次性密钥**加密**它。[ETH Zurich 研究](https://arxiv.org/abs/2602.16800)显示，当假名固定时，LLM 可以以每人 $1-4 的成本去匿名化用户。我们**每次调用生成新随机密钥** — 云端每次看到的假名都不相关。
+其他工具会**永久销毁** PII；argus-redact 是用一次性密钥**加密**它。[ETH Zurich 研究](https://arxiv.org/abs/2602.16800)显示，当假名固定时，LLM 可以以每人 $1-4 的成本去匿名化用户。**每次调用都会生成新随机密钥** — 云端每次看到的假名都不相关。
 
 ## 默认替换效果
 

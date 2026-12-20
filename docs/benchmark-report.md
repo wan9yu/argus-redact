@@ -52,7 +52,7 @@ above is a coverage claim, not a benchmarked-recall claim.
 
 ## 1. Chinese PII Detection (pii_bench_zh, 1000 samples)
 
-This dataset is **self-authored** (`wan9yu/pii-bench-zh`) — created by us to fill a
+This dataset is **self-authored** (`wan9yu/pii-bench-zh`) — created to fill a
 gap (no widely-used open Chinese PII benchmark existed), so the scores below —
 argus **93.3 F1 (`fast`) / 93.7 F1 (`ner`)** — are from a **self-authored**
 benchmark: treat them as an internal coverage check, not a third-party-audited
@@ -145,8 +145,8 @@ type** — the labelled types here are `email`, `credit_card`, `location` and
 | **Presidio** (out-of-the-box) | **80.9%** | **49.1%** | **61.1%** |
 
 **Presidio wins this dataset.** Its 61.1 F1 beats argus's best mode (54.5) on both
-recall (49.1% vs 42.9%) and F1, and it matches argus on precision. We state that
-up front rather than bury it: on English free text, Presidio's out-of-the-box
+recall (49.1% vs 42.9%) and F1, and it matches argus on precision. That is stated
+up front rather than buried: on English free text, Presidio's out-of-the-box
 recognizer fleet is stronger than argus's detection layers.
 
 _argus result JSON: `tests/benchmark/results/ai4privacy_0.7.16.json`. Presidio
@@ -268,13 +268,13 @@ distribution per workload). A Layer-1 Rust-vs-Python component breakdown is in
 Throughput is single-threaded and scales inversely with document size — quote it
 with the workload attached, never as a bare headline number.
 
-**These are Layer-1 (`fast`) numbers only.** We do **not** publish `ner`
-(Layer 1+2) or `auto` (Layer 3) latency figures: no committed harness measures
+**These are Layer-1 (`fast`) numbers only.** `ner` (Layer 1+2) and `auto`
+(Layer 3) latency figures are **not published**: no committed harness measures
 them, so any number here would be an estimate, and the NER/LLM cost is dominated
 by the model and host you pick, not by argus.
 
-**On "argus is faster than Presidio":** we have **not committed a like-for-like
-Presidio timing run**, so this report publishes **no speed multiplier** against
+**On "argus is faster than Presidio":** **no like-for-like Presidio timing run has
+been committed**, so this report publishes **no speed multiplier** against
 Presidio. The *architectural* reason to expect argus's `fast` mode to be cheaper
 for regex-detectable PII is real and stateable without a number: argus's Layer 1
 is regex + validators (no model loaded), whereas Presidio's default pipeline runs
@@ -300,7 +300,7 @@ here has committed — treat any specific ratio as unsubstantiated until it is.
 | **MCP Server** | **Yes** | No | Yes (commercial) | No |
 | Open source | Apache 2.0 | Apache 2.0 | Proprietary | MIT |
 
-(No cross-tool speed row: we have not committed a like-for-like timing run for the
+(No cross-tool speed row: no like-for-like timing run has been committed for the
 other tools. argus's own `fast`-mode latency/throughput is in §4.)
 
 ---

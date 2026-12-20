@@ -4,11 +4,11 @@ Evaluate argus-redact against public PII datasets. Measure precision, recall, F1
 
 ## Why this matters
 
-Most PII tools only benchmark against English regex patterns. We evaluate across **three dimensions**:
+Most PII tools only benchmark against English regex patterns. This framework evaluates across **three dimensions**:
 
-1. **Multi-layer detection** — regex alone misses names, addresses, and context-dependent PII. We measure how each layer (regex → NER → semantic) adds recall without sacrificing precision.
+1. **Multi-layer detection** — regex alone misses names, addresses, and context-dependent PII. The harness measures how each layer (regex → NER → semantic) adds recall without sacrificing precision.
 2. **Multilingual coverage** — 8 languages, each with locale-specific PII formats. WikiANN covers all of them; most other tools only benchmark English.
-3. **Reversibility** — unique to argus-redact. Other tools delete PII permanently. We measure whether every detected entity can be perfectly restored from the key, which no other benchmark considers.
+3. **Reversibility** — unique to argus-redact. Other tools delete PII permanently. The harness measures whether every detected entity can be perfectly restored from the key, which no other benchmark considers.
 
 ## Datasets
 
@@ -16,7 +16,7 @@ Most PII tools only benchmark against English regex patterns. We evaluate across
 |---------|---------|-----------|-----------|-------|
 | **ai4privacy** | 400K+ | en, de, fr, es, it, nl | email, phone, SSN, ID, passport, credit card | General PII, largest open dataset |
 | **nemotron** | 100K | en | 55+ types (names, SSN, medical, financial) | Highest quality, broadest type coverage |
-| **wikiann** | 282 langs | zh, en, ja, ko, de, uk + more | PER, ORG, LOC | Multilingual NER, covers all our languages |
+| **wikiann** | 282 langs | zh, en, ja, ko, de, uk + more | PER, ORG, LOC | Multilingual NER, covers all supported languages |
 | **gretel_finance** | 56K | en, de, fr, es, it, nl, sv | names, addresses, financial IDs | Realistic financial documents |
 | **conll2003** | 20K | en | PER, ORG, LOC, MISC | Classic NER baseline |
 | **kaggle_piilo** | 7K | en | names, email, phone, address, ID, URL | Real student essays (not synthetic) |
@@ -165,9 +165,9 @@ Then import it in `adapters/__init__.py`. Done — CLI, evaluator, and reports a
 python -m tests.benchmark wikiann --match span --lang zh --limit 500
 ```
 
-## Our approach: three-layer evaluation
+## Approach: three-layer evaluation
 
-Unlike tools that only report overall F1, we break down results by **layer contribution**:
+Unlike tools that only report overall F1, results are broken down by **layer contribution**:
 
 ```
 Layer 1 (regex):    phone ✓  email ✓  SSN ✓  ID ✓  — high precision, limited scope
@@ -175,7 +175,7 @@ Layer 2 (NER):      person ✓  location ✓  org ✓   — adds name coverage
 Layer 3 (semantic): context-dependent PII            — catches what patterns miss
 ```
 
-Running `--mode fast` measures Layer 1 only. Running `--mode ner` measures Layers 1+2. The delta between them shows exactly what NER adds. This per-layer breakdown helps us focus improvement efforts where they matter most.
+Running `--mode fast` measures Layer 1 only. Running `--mode ner` measures Layers 1+2. The delta between them shows exactly what NER adds. This per-layer breakdown focuses improvement efforts where they matter most.
 
 ## Existing benchmark tests
 

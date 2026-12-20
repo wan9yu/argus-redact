@@ -37,7 +37,7 @@ Requires Python 3.12 or newer. On 3.10/3.11, install the last supported release 
 | 🧠 | **Usable** — AI can still understand and help you | Pseudonym replacement preserves meaning and context |
 | 🔄 | **Reversible** — substring-level inverse via per-message key | One-line `restore()` for verbatim LLM echoes; paraphrase / coref handled by [compose layer](docs/architecture-layers.md), best-effort |
 
-Other tools shred your PII — it's gone forever. argus-redact encrypts it with a different key every time. [ETH Zurich research](https://arxiv.org/abs/2602.16800) shows LLMs can deanonymize users for $1-4/person when pseudonyms are fixed. We generate **fresh random keys per call** — the cloud sees unrelated pseudonyms every time.
+Other tools shred your PII — it's gone forever. argus-redact encrypts it with a different key every time. [ETH Zurich research](https://arxiv.org/abs/2602.16800) shows LLMs can deanonymize users for $1-4/person when pseudonyms are fixed. A **fresh random key is generated per call** — the cloud sees unrelated pseudonyms every time.
 
 ## Default redaction output
 

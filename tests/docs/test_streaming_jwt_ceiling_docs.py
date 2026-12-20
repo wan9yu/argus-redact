@@ -72,7 +72,7 @@ def test_public_docs_should_state_stream_jwt_head_past_raised_ceiling() -> None:
 
     assert ledger, "Design Constraints parser missed the existing AuditLedger entry"
     assert "**What**:" in ledger[0]
-    assert "**Why we won't fix**:" in ledger[0]
+    assert "**Why not fixed**:" in ledger[0]
     assert "**What you should do**:" in ledger[0]
 
     matches = [entry for entry in entries if "text.eyJ" in entry and "JWT" in entry]
@@ -82,13 +82,13 @@ def test_public_docs_should_state_stream_jwt_head_past_raised_ceiling() -> None:
         "JWT head past the raised ceiling and the charset-glued text.eyJ residual"
     )
     entry = matches[0]
-    what = _bullet(entry, "What", "Why we won't fix")
-    why = _bullet(entry, "Why we won't fix", "What you should do")
+    what = _bullet(entry, "What", "Why not fixed")
+    why = _bullet(entry, "Why not fixed", "What you should do")
     action = _bullet(entry, "What you should do", None)
     what_lower = what.lower()
 
     assert what.strip(), "JWT ceiling entry is missing **What**"
-    assert why.strip(), "JWT ceiling entry is missing **Why we won't fix**"
+    assert why.strip(), "JWT ceiling entry is missing **Why not fixed**"
     assert action.strip(), "JWT ceiling entry is missing **What you should do**"
     for claim in _WHAT_CLAIMS:
         assert claim.lower() in what_lower, f"What does not say {claim!r}"
@@ -167,7 +167,7 @@ def test_docs_should_retract_the_v0_8_20_charset_glued_claim() -> None:
     ]
     assert matches, "JWT ceiling entry missing"
     entry = matches[0]
-    why = _bullet(entry, "Why we won't fix", "What you should do")
+    why = _bullet(entry, "Why not fixed", "What you should do")
     action = _bullet(entry, "What you should do", None)
 
     for claim in _OLD_GLUED_CLAIMS:

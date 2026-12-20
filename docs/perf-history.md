@@ -197,7 +197,7 @@ to these measured values.
 17-char / 770-char / 10K-char corpus they were taken on is not a committed harness —
 a reader running `bench_l1_rust_vs_python.py` or `perf_profile.py` gets different
 numbers, because those measure 141 B / 846 B / 8.5 KB documents. A published number
-that no in-repo harness reproduces is a number we cannot stand behind, so the README
+that no in-repo harness reproduces is a number the project cannot stand behind, so the README
 and benchmark-report now publish the `perf_profile` workloads directly, with the input
 sizes stated. The reconciliation above is kept as the record of why the older figures
 differed, not as the source for any current claim.

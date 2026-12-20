@@ -12,7 +12,7 @@
 
 v0.7.12 shipped evidence-gated **Chinese** detectors for occupation / medical
 condition / hobby — quasi-identifiers that survive explicit-PII removal. The
-natural follow-up was to do the same for **English**. We applied the discipline
+natural follow-up was to do the same for **English**. The discipline was applied
 from [the generalize exploration](design-quasi-identifier-generalization.md): pin
 **re-identification reduction** as the primary metric and validate each detector
 against it *before* building (fixture + ablation first, ranked detectors second).
@@ -84,7 +84,7 @@ k-anonymity. Engineering a fixture where those three are the *only* discriminato
 provider-dependently (condition on DeepSeek, hobby on Qwen) — small but non-zero,
 which together with their coverage value justified shipping. For English the
 marginal re-id contribution is **zero**, and English free-text carries real
-false-positive risk (`allergic to Mondays`, `she's a rockstar`). The gate we set —
+false-positive risk (`allergic to Mondays`, `she's a rockstar`). The gate set —
 *a detector that doesn't move re-id **and** adds precision risk is cut* — removes
 them.
 
@@ -92,7 +92,7 @@ them.
 
 Measured on one provider (DeepSeek), one synthetic 18-persona closed-world
 fixture, fast mode. A different fixture or an open-world setting could differ —
-but the combined+city saturation (100% re-id with everything we'd detect *plus*
+but the combined+city saturation (100% re-id with everything detected *plus*
 city removed) makes a per-document occupation/condition/hobby detector an
 implausible re-id lever regardless. English occupation/condition/hobby detection
 could still be added later as **coverage** (privacy/compliance value independent

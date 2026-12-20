@@ -13,8 +13,8 @@ be brittle and a liability. It offers a **default** classification that is:
 
 - **Transparent** — every mapping is published next to its statute citation and a one-line rationale, so
   a user or auditor can see the basis and disagree with it specifically.
-- **Conservative (fail-safe)** — where authorities genuinely diverge, we **over-flag**: treat the type as
-  more protected, never silently downgrade it. An over-classification costs a little extra ceremony; a
+- **Conservative (fail-safe)** — where authorities genuinely diverge, the default **over-flags**: the type is
+  treated as more protected, never silently downgraded. An over-classification costs a little extra ceremony; a
   silent under-classification is a compliance hole.
 - **Designed to be overridden** — the mapping is data (per-type article sets + membership sets), so a
   future compliance-profile layer can select or override it per jurisdiction and risk posture. The

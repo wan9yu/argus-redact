@@ -13,7 +13,7 @@
 | MCP Server | Yes (built-in) | No (community) | No | Commercial only | No |
 | Multi-language | 8 (built-in) | Many via spaCy/Stanza recognizers (configurable) | Limited | 50+ (claimed) | 1 |
 
-**Reading this table:** Presidio is a *toolkit* — most "No" cells against Presidio above mean *"not in the box"*, not *"impossible"*. With custom recognizers and a vault, Presidio can do most of what's listed here. We compare *out-of-the-box behavior for an LLM-pipeline use case* — that's the workload argus-redact is shaped for. If your team already runs a Presidio recognizer fleet, the [Presidio bridge](../docs/integration-frameworks.md) lets you keep it.
+**Reading this table:** Presidio is a *toolkit* — most "No" cells against Presidio above mean *"not in the box"*, not *"impossible"*. With custom recognizers and a vault, Presidio can do most of what's listed here. This table compares *out-of-the-box behavior for an LLM-pipeline use case* — the workload argus-redact is shaped for. If your team already runs a Presidio recognizer fleet, the [Presidio bridge](../docs/integration-frameworks.md) lets you keep it.
 
 Presidio is also **actively expanding** — recent releases add more country recognizers, transformer-based detection (GLiNER via ONNX, run locally), and an emerging LLM-based detection path. So the durable distinction is **not** any single detection capability (those converge); it's the *combination* argus-redact defaults to: **reversible** substitution with **per-message keys**, **native Chinese** out of the box, and a **local semantic tier** for *implicit* PII (symptoms → diagnosis) rather than entity recognition alone.
 
@@ -33,7 +33,7 @@ argus-redact is **not** a Presidio replacement. They solve different problems:
 The core approach — replacing PII with **realistic, same-type** values using
 **on-premise** models so a downstream LLM keeps its reasoning — is independently
 articulated in *Anonymous-by-Construction* ([arXiv:2603.17217](https://arxiv.org/abs/2603.17217)),
-which formalizes local LLM redaction via type-consistent fakes. We read it as
+which formalizes local LLM redaction via type-consistent fakes. It reads as
 convergent external validation of the "encrypt PII, not meaning, locally" thesis;
 argus-redact adds **reversibility + per-message keys** on top, so the substitution
 round-trips back to the original instead of being a one-way synthesis.
@@ -64,20 +64,20 @@ restored = bridge.restore(llm_output, key)
 
 ## Recent landscape (2026)
 
-We track this space as it moves. Detection capability is **converging** across tools, so
-we record what's new and, honestly, where argus-redact still differs — and where a
-neighbor does something we don't.
+Detection capability is **converging** across tools; this section records what's new
+and, honestly, where argus-redact still differs — and where a neighbor does
+something argus-redact does not.
 
 - **Anonymizer SLM series (Eternis AI).** On-device PII replacement *with
   restoration*; 1.7–4B models report ~GPT-4.1 anonymization quality at <250 ms. The closest
   neighbor to argus-redact's reversible-substitution design (see Positioning above).
-  **How we differ:** argus-redact's spine is deterministic (no model to ship, sub-millisecond,
+  **Difference:** argus-redact's spine is deterministic (no model to ship, sub-millisecond,
   auditable, 8 language packs); theirs is a learned model. Complementary, not competing — a
   learned model like this is a candidate backend for argus-redact's optional semantic tier.
 - **Microsoft Presidio — continued recognizer growth.** Recent releases add German (`DE_*`)
   recognizers and an optional per-country recognizer filter (alongside Swedish/Canadian/UK/Turkish
-  packs). **How we differ:** Presidio keeps broadening its out-of-the-box recognizer set (a
-  direction we welcome and [bridge to](../docs/integration-frameworks.md)); argus-redact's
+  packs). **Difference:** Presidio keeps broadening its out-of-the-box recognizer set (a
+  direction that is welcome and [bridged to](../docs/integration-frameworks.md)); argus-redact's
   distinction is not any single recognizer but the *combination* it defaults to — reversible
   substitution, per-message keys, Chinese-native detection, and a local semantic tier for
   implicit PII.
@@ -100,8 +100,8 @@ Tested on the [ai4privacy PII benchmark](https://huggingface.co/datasets/ai4priv
 **Email detection (argus `fast`): P=99.6% R=99.6%**
 
 **Presidio leads on this set** (61.1 F1 vs. 54.5) — it has stronger out-of-the-box
-English NER for the `location`/free-text spans that dominate ai4privacy. We report
-that plainly: argus-redact's advantage is not English detection breadth, it is the
+English NER for the `location`/free-text spans that dominate ai4privacy. That is
+reported plainly: argus-redact's advantage is not English detection breadth, it is the
 reversible, per-message-keyed round-trip (and Chinese coverage) on top of detection.
 
 _argus numbers: `tests/benchmark/results/ai4privacy_0.7.16.json`. Presidio numbers:
@@ -114,7 +114,7 @@ labels, same scoring — only the detector changes). See the
 
 ## Full benchmark suite
 
-We evaluate against 9 public datasets across multiple languages and PII types. See [Benchmarks](../tests/benchmark/README.md) for details.
+Evaluation covers 9 public datasets across multiple languages and PII types. See [Benchmarks](../tests/benchmark/README.md) for details.
 
 ```bash
 python -m tests.benchmark all --mode fast,ner --limit 1000

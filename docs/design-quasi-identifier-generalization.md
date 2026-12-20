@@ -13,11 +13,11 @@ After a redactor strips explicit PII, an LLM can often still re-identify the
 subject by matching *residual quasi-identifiers* (age, city, occupation, a
 sensitive attribute) against a candidate pool — the inference-re-identification
 threat described in [Ko et al. 2026 (arXiv:2603.18382)](https://arxiv.org/abs/2603.18382).
-The intuition was: if we **coarsen** quasi-identifiers instead of leaving them
-verbatim (`上海浦东新区建国路100号` → `上海市`, district → city), residual
-re-identification should drop while the downstream LLM keeps useful context.
+The intuition was: **coarsening** quasi-identifiers instead of leaving them
+verbatim (`上海浦东新区建国路100号` → `上海市`, district → city) should drop
+residual re-identification while the downstream LLM keeps useful context.
 
-So we built:
+Implemented pieces:
 
 - a `generalize` redaction strategy (lossy, irreversible — omitted from the
   restore key), driven by a GB/T 2260 Chinese admin-region gazetteer with a
