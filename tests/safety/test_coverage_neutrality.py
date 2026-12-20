@@ -39,15 +39,15 @@ from __future__ import annotations
 
 import json
 import warnings
-from pathlib import Path
 
 import pytest
 
 from argus_redact import redact
 from argus_redact.exceptions import SecurityWarning
 from tests.benchmark.generators.zh import generate
+from tests.repo_root import TESTS
 
-_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "realistic_scenarios.json"
+_FIXTURES = TESTS / "fixtures" / "realistic_scenarios.json"
 
 
 def _coverage_warnings(text: str, lang, **redact_kwargs) -> list:

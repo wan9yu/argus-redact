@@ -6,7 +6,6 @@ import subprocess
 import sys
 import threading
 import warnings
-from pathlib import Path
 
 import pytest
 
@@ -15,6 +14,7 @@ from argus_redact.compose.aliases import expand_aliases
 from argus_redact.exceptions import SecurityWarning
 from argus_redact.pure.restore import restore
 from argus_redact.streaming import StreamingRedactor, StreamingRestorer
+from tests.repo_root import ROOT
 
 # Matches the bracketed audit-space placeholder shape emitted by the
 # "remove_bracketed" strategy (e.g. "[P-21929]" for person, "[PHON-76495]" for
@@ -24,7 +24,7 @@ from argus_redact.streaming import StreamingRedactor, StreamingRestorer
 # contains "[", so this pattern flags ONLY a genuine audit-placeholder leak.
 _AUDIT_PLACEHOLDER_RE = re.compile(r"\[[A-Z][A-Z_]*-\d{4,6}\]")
 
-_SRC_DIR = Path(__file__).resolve().parents[2] / "src"
+_SRC_DIR = ROOT / "src"
 
 
 class TestStreamingRestorer:

@@ -21,7 +21,7 @@ cat llm_output.txt | argus-redact restore -k key.json
 
 Strip PII from text. Text in, redacted text out. Key to file.
 
-```bash
+```text
 argus-redact redact [input] [options]
 ```
 
@@ -134,7 +134,7 @@ echo "电话13912345678 地址北京市朝阳路100号" | \
 
 Reverse redaction using a key file. Redacted text in, original text out.
 
-```bash
+```text
 argus-redact restore [input] [options]
 ```
 
@@ -175,7 +175,7 @@ echo "P-037 should talk to P-012" | argus-redact restore -k key.json
 
 Assess the privacy risk of text and print a JSON report — the same risk data as `redact(report=True)` — without changing the text.
 
-```bash
+```text
 argus-redact assess [input] [-o report.json] [-l LANG] [-m MODE]
 ```
 

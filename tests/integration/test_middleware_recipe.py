@@ -32,9 +32,10 @@ import importlib.util
 import re
 import sys
 import types
-from pathlib import Path
 
 import pytest
+
+from tests.repo_root import ROOT
 
 HAS_STARLETTE = importlib.util.find_spec("starlette") is not None
 # Computed once, before any shim is ever installed, so later per-test checks
@@ -43,7 +44,7 @@ HAS_FASTAPI = importlib.util.find_spec("fastapi") is not None
 
 pytestmark = pytest.mark.skipif(not HAS_STARLETTE, reason="starlette not installed")
 
-_DOC_PATH = Path(__file__).resolve().parents[2] / "docs" / "integration-frameworks.md"
+_DOC_PATH = ROOT / "docs" / "integration-frameworks.md"
 
 
 def _extract_middleware_recipe() -> str:
@@ -73,9 +74,9 @@ def _fastapi_shim_if_missing():
     from starlette.responses import Response
 
     shim = types.ModuleType("fastapi")
-    shim.FastAPI = Starlette
-    shim.Request = Request
-    shim.Response = Response
+    shim.FastAPI = Starlette  # pyright: ignore[reportAttributeAccessIssue]
+    shim.Request = Request  # pyright: ignore[reportAttributeAccessIssue]
+    shim.Response = Response  # pyright: ignore[reportAttributeAccessIssue]
 
     had_prior = "fastapi" in sys.modules
     prior = sys.modules.get("fastapi")
@@ -83,7 +84,7 @@ def _fastapi_shim_if_missing():
     try:
         yield
     finally:
-        if had_prior:
+        if had_prior and prior is not None:
             sys.modules["fastapi"] = prior
         else:
             sys.modules.pop("fastapi", None)

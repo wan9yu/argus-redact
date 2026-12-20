@@ -20,9 +20,9 @@ Existing PII tools report F1 scores, but users care about different questions:
 
 | What tools measure | What users need to know |
 |-------------------|------------------------|
-| "We detect 95% of phone numbers" | "Will my phone number appear in ChatGPT's response?" |
+| `"We detect 95% of phone numbers"` | `"Will my phone number appear in ChatGPT's response?"` |
 | "F1=0.97 on benchmark X" | "Can AI still help me after my data is encrypted?" |
-| "Supports 50 PII types" | "Can I get my original data back after AI processes it?" |
+| `"Supports 50 PII types"` | `"Can I get my original data back after AI processes it?"` |
 
 PRvL answers the user's questions, not the developer's.
 

@@ -426,7 +426,7 @@ detector at all** for `occupation`, `education`, `relationship_status`, or
 `income`. English `sex` is `narrow`, not `have`: it matches the labelled form
 (`"Gender: female."`) but not prose (`"She is a
 woman."`) — and the project's own English re-identification fixture states sex
-as prose ("I'm a woman"), so its own reference profiles fall on the missed
+as prose (`"I'm a woman"`), so its own reference profiles fall on the missed
 side of that line. `mode="ner"` adds English `location` (uncovered at fast)
 and strengthens `place_of_birth` in both languages via a generic Layer-2
 location entity that fires when a separator follows a place name — but not

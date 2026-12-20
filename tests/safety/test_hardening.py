@@ -1,10 +1,10 @@
 """Tests for hardening: collision auto-expand, config file, pseudonym format."""
 
 import json
-from pathlib import Path
 
 from argus_redact import redact
 from argus_redact.pure.pseudonym import PseudonymGenerator
+from tests.repo_root import ROOT
 
 
 class TestPseudonymAutoExpand:
@@ -75,7 +75,7 @@ def test_streaming_buffer_module_should_no_longer_be_importable():
     import pytest
 
     with pytest.raises(ImportError):
-        from argus_redact.glue import _streaming_buffer  # noqa
+        from argus_redact.glue import _streaming_buffer  # noqa  # pyright: ignore[reportAttributeAccessIssue]
 
 
 def test_pseudonym_module_should_drop_the_function_but_keep_the_class():
@@ -88,9 +88,7 @@ def test_pseudonym_module_should_drop_the_function_but_keep_the_class():
 
 def test_server_bearer_auth_should_use_constant_time_comparison():
     """v0.6.10: constant-time comparison closes the timing side-channel."""
-    src = (Path(__file__).resolve().parents[2] / "src/argus_redact/server.py").read_text(
-        encoding="utf-8"
-    )
+    src = (ROOT / "src/argus_redact/server.py").read_text(encoding="utf-8")
 
     auth_idx = src.find("authorization")
     assert auth_idx != -1, "could not locate auth check in server.py"

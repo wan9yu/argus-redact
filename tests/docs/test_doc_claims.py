@@ -17,11 +17,12 @@ offending phrase and must not trip on the accurate lines kept nearby:
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 import pytest
 
-REPO = Path(__file__).resolve().parents[2]
+from tests.repo_root import ROOT
+
+REPO = ROOT
 
 
 def _read(rel: str) -> str:

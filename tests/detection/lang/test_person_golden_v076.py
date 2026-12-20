@@ -34,8 +34,9 @@ import pytest
 from argus_redact._types import PatternMatch
 from argus_redact.lang.en.person import detect_person_names as detect_en
 from argus_redact.lang.zh.person import detect_person_names as detect_zh
+from tests.repo_root import TESTS
 
-_FIXTURE_DIR = Path(__file__).resolve().parents[2] / "core" / "fixtures"
+_FIXTURE_DIR = TESTS / "core" / "fixtures"
 _ZH_FIXTURE = _FIXTURE_DIR / "zh_person_detection_v076.json"
 _EN_FIXTURE = _FIXTURE_DIR / "en_person_detection_v076.json"
 
@@ -78,7 +79,7 @@ def _dict_to_pm(d: dict) -> PatternMatch:
 
 def _existing_zh_fixture_cases() -> list[dict]:
     """The 24 cases from tests/fixtures/zh_person.json, replayed with no PII."""
-    src = Path(__file__).resolve().parents[2] / "fixtures" / "zh_person.json"
+    src = TESTS / "fixtures" / "zh_person.json"
     raw = json.loads(src.read_text(encoding="utf-8"))
     cases = []
     for c in raw:

@@ -292,7 +292,7 @@ Merged:  [(0, 2, "person", "张三", 0.95, layer=2),
 
 **Rules:**
 
-1. **Priority types (self_reference):** Always win overlaps. When self_reference overlaps with a longer entity (e.g., "我" inside "我在协和医院"), the merger **splits** the longer entity instead of swallowing the priority type. (One exception: a self_reference starting *inside* another entity — after its start — is treated as part of that entity's name, and the container is kept whole.)
+1. **Priority types (self_reference):** Always win overlaps. When self_reference overlaps with a longer entity (e.g., `"我"` inside `"我在协和医院"`), the merger **splits** the longer entity instead of swallowing the priority type. (One exception: a self_reference starting *inside* another entity — after its start — is treated as part of that entity's name, and the container is kept whole.)
 2. **Any other overlap — length first:** Of two overlapping entities, the **longer span wins** and the shorter one is discarded entirely. This covers partial overlap and containment alike (e.g., "三里屯的星巴克" beats the contained "星巴克").
 3. **Equal length — confidence as tiebreak:** Only when two overlapping spans have the *same* length does confidence decide. If confidence is also equal, the entity that sorted first is kept.
 4. **Dedup:** Same span from multiple layers → one entity survives, by the rules above.
@@ -328,7 +328,7 @@ L1a (regex) → produce_hints() → hints
 
 | Hint | Data | Effect |
 |------|------|--------|
-| `self_reference_tier` | `{tier: 1\|2\|3}` | Tier 1: replace "我" with PII. Tier 2: skip (no PII). Tier 3: ignore (command text) |
+| `self_reference_tier` | `{tier: 1\|2\|3}` | Tier 1: replace `"我"` with PII. Tier 2: skip (no PII). Tier 3: ignore (command text) |
 | `text_intent` | `{intent: instruction\|narrative\|casual\|neutral}` | instruction → suppress person name detection, skip NER |
 | `pii_density` | `{level: none\|medium\|high, count: N}` | high → lower NER confidence threshold (find more names near PII) |
 

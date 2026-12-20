@@ -108,7 +108,7 @@ Layer 2  NER ← hints   locations, organizations, standalone names         10-1
 Layer 3  Local LLM      implicit PII — symptoms→disease, behavior→belief  ~20s
 ```
 
-Layers are not independent — L1 passes **hints** to L2, enabling collaborative detection. Instruction text ("帮我看看这段代码") skips NER entirely. High PII density lowers NER thresholds. Cross-layer agreement boosts confidence.
+Layers are not independent — L1 passes **hints** to L2, enabling collaborative detection. Instruction text (`"帮我看看这段代码"`) skips NER entirely. High PII density lowers NER thresholds. Cross-layer agreement boosts confidence.
 
 Unicode-hardened: NFKC normalization, zero-width stripping, Cyrillic/Greek confusable defense, Chinese digit detection (一三八零零一三八零零零 → detected as phone).
 

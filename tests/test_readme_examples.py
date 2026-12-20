@@ -17,7 +17,9 @@ from pathlib import Path
 
 import pytest
 
-_REPO_ROOT = Path(__file__).parents[1]
+from tests.repo_root import ROOT
+
+_REPO_ROOT = ROOT
 # Primary README files (always scanned).
 _README_PATHS = [_REPO_ROOT / "README.md", _REPO_ROOT / "README.zh.md"]
 # Narrative docs in docs/ are also scanned so that any `<!-- pin -->` block

@@ -29,13 +29,13 @@ fetched from HuggingFace, so until the JSON is regenerated the floor tests SKIP
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
 from argus_redact import redact
+from tests.repo_root import TESTS
 
-_RESULTS = Path(__file__).resolve().parents[2] / "benchmark" / "results"
+_RESULTS = TESTS / "benchmark" / "results"
 _KAGGLE_PIILO = _RESULTS / "kaggle_piilo_0.7.10.json"
 
 

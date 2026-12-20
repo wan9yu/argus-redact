@@ -1,13 +1,13 @@
 """Adversarial and edge case tests — stress-test PII detection robustness."""
 
 import json
-from pathlib import Path
 
 import pytest
 
 from argus_redact import redact, restore
+from tests.repo_root import TESTS
 
-FIXTURES_DIR = Path(__file__).parent.parent / "fixtures"
+FIXTURES_DIR = TESTS / "fixtures"
 
 
 def _load_adversarial():

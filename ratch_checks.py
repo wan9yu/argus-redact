@@ -2,8 +2,9 @@
 
 Run: ``python -m ratch check --compact`` (installed with the dev extra).
 The manifest is a pure, deterministic ``CHECKS`` list (``ManifestPurity``).
-History gates use a baseline commit: legacy dependency-bot commits predate
-this gate, while new commits are checked.
+History gates use a baseline commit for legacy bot commits; new commits are
+checked with ratch's strict default attribution patterns plus exact identity
+allows for the historical bots/humans below.
 """
 
 from __future__ import annotations
@@ -14,28 +15,31 @@ from ratch.checks.bdd_conventions import BddTestConventions
 from ratch.checks.circular_import import NoCircularImport
 from ratch.checks.confined_import import ConfinedImport
 from ratch.checks.conflict_markers import NoConflictMarkers
+from ratch.checks.doc_cli import DocCliExamplesValid
+from ratch.checks.first_person import NoFirstPerson
 from ratch.checks.font_cdn import NoExternalFontCdn
 from ratch.checks.forbidden_literal import NoForbiddenLiteral
 from ratch.checks.hash_named_test import NoHashNamedTest
+from ratch.checks.internal_refs import NoInternalRefs
 from ratch.checks.loc_cap import LocCap
 from ratch.checks.manifest_purity import ManifestPurity
 from ratch.checks.pytest_skip import NoPytestSkip
 from ratch.checks.reassurance import NoReassuranceWords
+from ratch.checks.repo_root_ssot import RepoRootSSot
+from ratch.checks.todo_issue import TodoHasIssueRef
 from ratch.checks.vacuous_assert import NoVacuousAssert
 
 # Parent of the v0.8.24 release commit: baseline for commit-message gates whose
 # legacy history predates this manifest.
 _HISTORY_BASELINE = "d88aa0accc9cd3295b97261d04745b04122a2ea5"
 
-# AI attribution shapes (narrowed from ratch's defaults so historical
-# dependency-bot commits and human GitHub noreply authors are not flagged).
-_AI_ATTRIBUTION = (
-    r"Co-Authored-By:[^\n]*(?:Clau[d]e|ChatGPT|OpenAI|Copilot|Cursor|Gemini|Ant[h]ropic)",
-    r"Generated with[^\n]*(?:Clau[d]e|ChatGPT|OpenAI|Copilot|Cursor|Gemini|Ant[h]ropic)",
-    r"Assisted by[^\n]*(?:Clau[d]e|ChatGPT|OpenAI|Copilot|Cursor|Gemini|Ant[h]ropic)",
-    r"\N{ROBOT FACE}",
-    r"(?:Clau[d]e|ChatGPT|OpenAI|Copilot|Cursor|Gemini|Ant[h]ropic)[\w.+-]*@users\.noreply\.[\w.]+",
-)
+
+def _argus_parser():
+    """Argparse parser for checking CLI examples documented in markdown."""
+    from argus_redact.cli.main import _build_parser
+
+    return _build_parser()
+
 
 CHECKS = [
     # Provenance / local-path leaks in tracked content, filenames, or HEAD identity.
@@ -48,7 +52,15 @@ CHECKS = [
             r"Generated with[^\n]*Clau[d]e",
         )
     ),
-    NoAiSignatures(patterns=_AI_ATTRIBUTION),
+    # Strict upstream defaults; exact allows cover historical bot/contributor
+    # co-author identities (dependency updates and a human GitHub noreply).
+    NoAiSignatures(
+        allow=(
+            r"dependabot\[bot\]",
+            r"41576951\+aiedwardyi@users\.noreply\.github\.com",
+            r"Co-Authored-By:\s*Wang Yu <wangyu@go2imagination\.com>",
+        )
+    ),
     NoAutocloseKeywords(rng=_HISTORY_BASELINE),
     # Tree debris / test hygiene.
     BddTestConventions(prefix="test_", require_when=False, blank_blocks=0),
@@ -57,6 +69,21 @@ CHECKS = [
     NoHashNamedTest(),
     NoExternalFontCdn(),
     NoReassuranceWords(),
+    # Record prose: code spans/literals are examples, not author voice; the two
+    # excluded files are the pronoun design spec and the historical changelog.
+    NoFirstPerson(
+        strip_code=True,
+        exclude_paths=("CHANGELOG.md", "docs/design-self-reference.md"),
+    ),
+    DocCliExamplesValid(parser=_argus_parser, prog="argus-redact", inline=False),
+    TodoHasIssueRef(exclude_paths=("docs/known-issues.md",)),
+    NoInternalRefs(
+        needles=("inter" + "nal/",),
+        exclude_paths=("tests/benchmark/results/**",),
+    ),
+    # Architecture/benchmark modules are direct-run scripts and test helpers;
+    # the remaining test tree uses tests/repo_root.py.
+    RepoRootSSot(exclude_paths=("tests/architecture/**", "tests/benchmark/**")),
     # Structural gates (package import, manifest purity, module size budgets).
     NoCircularImport("argus_redact"),
     ManifestPurity(),
