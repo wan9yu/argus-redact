@@ -13,6 +13,10 @@ ruff check src/ tests/
 ruff format --check src/ tests/
 
 echo ""
+echo "=== ratchet ==="
+python -m ratch check --compact
+
+echo ""
 case "$MODE" in
     integration)
         echo "=== test (all, including NER + semantic) ==="
