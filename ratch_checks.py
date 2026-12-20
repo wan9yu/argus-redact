@@ -84,7 +84,13 @@ CHECKS = [
         ),
     ),
     # Tree debris / test hygiene.
-    BddTestConventions(prefix="test_", require_when=False, blank_blocks=0),
+    BddTestConventions(
+        prefix="test_",
+        require_when=False,
+        blank_blocks=0,
+        grouped_over=(10, 2),
+        forbid_comment_labels=("given", "when", "then", "arrange", "act", "assert"),
+    ),
     NoConflictMarkers(),
     NoVacuousAssert(),
     NoHashNamedTest(),

@@ -101,6 +101,7 @@ def test_writing_an_adapter_recipe_should_round_trip():
             sensitivity=2,
         )
     )
+
     try:
         text = "Ping EMP-123456 about the ticket"
         matches = [PatternMatch(type="employee_id", text="EMP-123456", start=5, end=15)]
