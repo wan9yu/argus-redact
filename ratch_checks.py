@@ -16,6 +16,7 @@ from ratch.checks.circular_import import NoCircularImport
 from ratch.checks.confined_import import ConfinedImport
 from ratch.checks.conflict_markers import NoConflictMarkers
 from ratch.checks.doc_cli import DocCliExamplesValid
+from ratch.checks.exemption_liveness import ExemptionLiveness
 from ratch.checks.first_person import NoFirstPerson
 from ratch.checks.font_cdn import NoExternalFontCdn
 from ratch.checks.forbidden_literal import NoForbiddenLiteral
@@ -28,6 +29,7 @@ from ratch.checks.reassurance import NoReassuranceWords
 from ratch.checks.repo_root_ssot import RepoRootSSot
 from ratch.checks.todo_issue import TodoHasIssueRef
 from ratch.checks.vacuous_assert import NoVacuousAssert
+from ratch.checks.value_parity import ValueParity
 
 # Parent of the v0.8.24 release commit: baseline for commit-message gates whose
 # legacy history predates this manifest.
@@ -59,9 +61,28 @@ CHECKS = [
             r"dependabot\[bot\]",
             r"41576951\+aiedwardyi@users\.noreply\.github\.com",
             r"Co-Authored-By:\s*Wang Yu <wangyu@go2imagination\.com>",
-        )
+        ),
+        fail_stale=True,
     ),
     NoAutocloseKeywords(rng=_HISTORY_BASELINE),
+    # Single-source version parity (mirrors scripts/sync_docs_version.py; catches
+    # a drifted copy in the files checked by ratch before a release).
+    ValueParity(
+        source=("pyproject.toml", r'^version = "([^"]+)"'),
+        targets=(
+            ("src/argus_redact/__init__.py", r'^__version__ = "([^"]+)"'),
+            ("Cargo.toml", r'^version\s+=\s+"([^"]+)"'),
+            (
+                "crates/argus-redact-py/Cargo.toml",
+                r'^argus-redact-core\s*=\s*\{[^}]*version\s*=\s*"([^"]+)"',
+            ),
+            ("README.md", r"Current \(v([^)]+)\)"),
+            ("README.md", r"crates\.io-v([0-9.]+)-orange"),
+            ("README.zh.md", r"当前 \(v([^)]+)\)"),
+            ("README.zh.md", r"crates\.io-v([0-9.]+)-orange"),
+            ("docs/cli-reference.md", r"argus-redact v([0-9.]+)"),
+        ),
+    ),
     # Tree debris / test hygiene.
     BddTestConventions(prefix="test_", require_when=False, blank_blocks=0),
     NoConflictMarkers(),
@@ -87,6 +108,7 @@ CHECKS = [
     # Structural gates (package import, manifest purity, module size budgets).
     NoCircularImport("argus_redact"),
     ManifestPurity(),
+    ExemptionLiveness(),
     LocCap(
         max_lines=1000,
         budgets={
