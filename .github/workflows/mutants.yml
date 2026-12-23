@@ -42,7 +42,7 @@ jobs:
           key: rust-mutants-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
 
       - name: Install cargo-mutants
-        # v2.87.30
+        # v2.91.3
         uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c
         with:
           tool: cargo-mutants
