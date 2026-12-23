@@ -9,6 +9,7 @@ allows for the historical bots/humans below.
 
 from __future__ import annotations
 
+from ratch.check import labelled
 from ratch.checks.ai_signatures import NoAiSignatures
 from ratch.checks.autoclose import NoAutocloseKeywords
 from ratch.checks.bdd_conventions import BddTestConventions
@@ -25,9 +26,9 @@ from ratch.checks.hash_named_test import NoHashNamedTest
 from ratch.checks.internal_refs import NoInternalRefs
 from ratch.checks.loc_cap import LocCap
 from ratch.checks.manifest_purity import ManifestPurity
-from ratch.checks.pytest_skip import NoPytestSkip
 from ratch.checks.reassurance import NoReassuranceWords
 from ratch.checks.repo_root_ssot import RepoRootSSot
+from ratch.checks.skipped_tests import NoSkippedTests
 from ratch.checks.todo_issue import TodoHasIssueRef
 from ratch.checks.vacuous_assert import NoVacuousAssert
 from ratch.checks.value_parity import ValueParity
@@ -74,12 +75,17 @@ CHECKS = [
     # a drifted copy in the files checked by ratch before a release).
     ValueParity(
         source=("pyproject.toml", r'^version = "([^"]+)"'),
+        multiline=True,
         targets=(
             ("src/argus_redact/__init__.py", r'^__version__ = "([^"]+)"'),
             ("Cargo.toml", r'^version\s+=\s+"([^"]+)"'),
             (
                 "crates/argus-redact-py/Cargo.toml",
                 r'^argus-redact-core\s*=\s*\{[^}]*version\s*=\s*"([^"]+)"',
+            ),
+            (
+                "Cargo.lock",
+                r'^name = "argus-redact-(?:core|py|wasm)"\nversion = "([^"]+)"',
             ),
             ("README.md", r"Current \(v([^)]+)\)"),
             ("README.md", r"crates\.io-v([0-9.]+)-orange"),
@@ -129,7 +135,10 @@ CHECKS = [
         },
     ),
     # Invariant suites fail out loud; optional/model/e2e suites may skip.
-    NoPytestSkip(
+    # Optional-dependency (MCP/Starlette extras) and POSIX-platform guards live
+    # outside the invariant skip gate; see the waiver trailers in the adoption
+    # commit for the seven excluded test modules.
+    NoSkippedTests(
         paths=(
             "tests/core/**",
             "tests/specs/**",
@@ -138,10 +147,84 @@ CHECKS = [
             "tests/cli/**",
             "tests/docs/**",
             "tests/test_*.py",
-        )
+        ),
+        exclude_paths=(
+            "tests/cli/test_cli.py",
+            "tests/cli/test_cli_inprocess.py",
+            "tests/core/test_types_str_rejected.py",
+            "tests/security/test_cli_write_safety.py",
+            "tests/security/test_file_perms.py",
+            "tests/security/test_mcp_token_lifecycle.py",
+            "tests/security/test_server_auth.py",
+        ),
     ),
-    ConfinedImport(
-        names=("requests",),
-        allow_paths=("src/argus_redact/impure/**", "tests/**", "scripts/**"),
+    # Confined imports / call bans (replaces tests/architecture/test_layer_purity.py).
+    labelled(
+        ConfinedImport(
+            names=("requests",),
+            allow_paths=("src/argus_redact/impure/**", "tests/**", "scripts/**"),
+        ),
+        "requests-confinement",
+    ),
+    labelled(
+        ConfinedImport(
+            names=(
+                "argus_redact.glue",
+                "argus_redact.impure",
+                "argus_redact.integrations",
+                "argus_redact._safe_io",
+                "pathlib",
+                "io",
+                "tempfile",
+                "shutil",
+                "glob",
+                "httpx",
+                "requests",
+                "urllib.request",
+                "urllib3",
+                "http.client",
+                "socket",
+                "subprocess",
+                "ollama",
+                "anthropic",
+                "openai",
+            ),
+            attrs=(
+                "builtins.open",
+                "os.stat",
+                "os.lstat",
+                "os.getcwd",
+                "os.listdir",
+                "os.scandir",
+                "os.walk",
+                "os.remove",
+                "os.unlink",
+                "os.mkdir",
+                "os.makedirs",
+                "os.rmdir",
+                "os.rename",
+                "os.replace",
+                "os.symlink",
+                "os.link",
+                "os.readlink",
+                "os.chmod",
+                "os.chown",
+                "os.getenv",
+                "os.putenv",
+                "os.system",
+                "os.popen",
+                "os.path.realpath",
+                "os.path.abspath",
+                "os.path.exists",
+                "os.path.isfile",
+                "os.path.isdir",
+                "os.path.getsize",
+                "os.path.getmtime",
+                "os.environ",
+            ),
+            paths=("src/argus_redact/pure/**",),
+            match="reference",
+        ),
+        "pure-layer-confinement",
     ),
 ]
