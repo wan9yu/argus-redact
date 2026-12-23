@@ -121,7 +121,7 @@ the MCP server or the HTTP API — see
 
 1. **Tests first** — write failing tests, then implement
 2. **BDD naming** — `test_should_xxx_when_xxx`
-3. **Run `./build.sh`** before committing — it formats, lints, tests, builds, and runs the ratchet gates from `ratch_checks.py` (`python -m ratch check --compact`)
+3. **Run `./build.sh`** before committing — it formats, lints, tests, builds, and runs the ratchet gates from `ratch_checks.py` (`python -m ratch check --compact`). Use `--only <check-id>` to rerun one gate and `--format json` for a schema-v1 report. Adding a new path exclusion to the manifest needs a `Ratch-Exemption-Growth: <check_id> <kind> <glob>` commit trailer (one per entry).
 4. **Small commits** — one logical change per commit
 
 ## Releasing

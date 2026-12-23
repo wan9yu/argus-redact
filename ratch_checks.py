@@ -16,6 +16,7 @@ from ratch.checks.circular_import import NoCircularImport
 from ratch.checks.confined_import import ConfinedImport
 from ratch.checks.conflict_markers import NoConflictMarkers
 from ratch.checks.doc_cli import DocCliExamplesValid
+from ratch.checks.exemption_growth import ExemptionGrowth
 from ratch.checks.exemption_liveness import ExemptionLiveness
 from ratch.checks.first_person import NoFirstPerson
 from ratch.checks.font_cdn import NoExternalFontCdn
@@ -34,6 +35,10 @@ from ratch.checks.value_parity import ValueParity
 # Parent of the v0.8.24 release commit: baseline for commit-message gates whose
 # legacy history predates this manifest.
 _HISTORY_BASELINE = "d88aa0accc9cd3295b97261d04745b04122a2ea5"
+
+# Adoption commit for exemption-growth: later path-exemption growth needs a
+# "Ratch-Exemption-Growth: <check_id> <kind> <glob>" commit trailer per entry.
+_EXEMPTION_BASELINE = "1483163fb4af756036b9b0a1f9cf64960d643aab"
 
 
 def _argus_parser():
@@ -115,6 +120,7 @@ CHECKS = [
     NoCircularImport("argus_redact"),
     ManifestPurity(),
     ExemptionLiveness(),
+    ExemptionGrowth(anchor=_EXEMPTION_BASELINE),
     LocCap(
         max_lines=1000,
         budgets={
