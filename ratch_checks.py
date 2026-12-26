@@ -125,7 +125,8 @@ CHECKS = [
     # Structural gates (package import, manifest purity, module size budgets).
     NoCircularImport("argus_redact"),
     ManifestPurity(),
-    ExemptionLiveness(),
+    # Validate path/file inclusion scopes too (paths= selectors), not only exclusions.
+    ExemptionLiveness(check_scopes=True),
     ExemptionGrowth(anchor=_EXEMPTION_BASELINE),
     LocCap(
         max_lines=1000,
