@@ -26,6 +26,7 @@ from ratch.checks.hash_named_test import NoHashNamedTest
 from ratch.checks.internal_refs import NoInternalRefs
 from ratch.checks.loc_cap import LocCap
 from ratch.checks.manifest_purity import ManifestPurity
+from ratch.checks.plugin_registry import PluginRegistry
 from ratch.checks.reassurance import NoReassuranceWords
 from ratch.checks.repo_root_ssot import RepoRootSSot
 from ratch.checks.skipped_tests import NoSkippedTests
@@ -56,8 +57,8 @@ CHECKS = [
             r"/Users/[A-Za-z0-9._-]+/",
             r"/home/[A-Za-z0-9._-]+/",
             r"~/Deskto[p]/",
-            r"Co-Authored-By:[^\n]*Clau[d]e",
-            r"Generated with[^\n]*Clau[d]e",
+            r"Co-Authored-By:.*Clau[d]e",
+            r"Generated with.*Clau[d]e",
         )
     ),
     # Strict upstream defaults; exact allows cover historical bot/contributor
@@ -71,28 +72,43 @@ CHECKS = [
         fail_stale=True,
     ),
     NoAutocloseKeywords(rng=_HISTORY_BASELINE),
-    # Single-source version parity (mirrors scripts/sync_docs_version.py; catches
-    # a drifted copy in the files checked by ratch before a release).
-    ValueParity(
-        source=("pyproject.toml", r'^version = "([^"]+)"'),
-        multiline=True,
-        targets=(
-            ("src/argus_redact/__init__.py", r'^__version__ = "([^"]+)"'),
-            ("Cargo.toml", r'^version\s+=\s+"([^"]+)"'),
-            (
-                "crates/argus-redact-py/Cargo.toml",
-                r'^argus-redact-core\s*=\s*\{[^}]*version\s*=\s*"([^"]+)"',
+    # Single-source version parity (supersedes sync_docs_version --check in CI).
+    labelled(
+        ValueParity(
+            source=("pyproject.toml", r'^version = "([^"]+)"'),
+            multiline=True,
+            targets=(
+                ("src/argus_redact/__init__.py", r'^__version__ = "([^"]+)"'),
+                ("Cargo.toml", r'^version\s+=\s+"([^"]+)"'),
+                (
+                    "crates/argus-redact-py/Cargo.toml",
+                    r'^argus-redact-core\s*=\s*\{[^}]*version\s*=\s*"([^"]+)"',
+                ),
+                (
+                    "Cargo.lock",
+                    r'^name = "argus-redact-(?:core|py|wasm)"\nversion = "([^"]+)"',
+                ),
+                ("CHANGELOG.md", r"^## v([0-9.]+)", {"first": True}),
+                ("README.md", r"Current \(v([^)]+)\)"),
+                ("README.md", r"crates\.io-v([0-9.]+)-orange"),
+                ("README.zh.md", r"当前 \(v([^)]+)\)"),
+                ("README.zh.md", r"crates\.io-v([0-9.]+)-orange"),
+                ("docs/cli-reference.md", r"argus-redact v([0-9.]+)"),
             ),
-            (
-                "Cargo.lock",
-                r'^name = "argus-redact-(?:core|py|wasm)"\nversion = "([^"]+)"',
-            ),
-            ("README.md", r"Current \(v([^)]+)\)"),
-            ("README.md", r"crates\.io-v([0-9.]+)-orange"),
-            ("README.zh.md", r"当前 \(v([^)]+)\)"),
-            ("README.zh.md", r"crates\.io-v([0-9.]+)-orange"),
-            ("docs/cli-reference.md", r"argus-redact v([0-9.]+)"),
         ),
+        "version-parity",
+    ),
+    # PII type count parity (docs catalog Total -> README/demo strings).
+    labelled(
+        ValueParity(
+            source=("docs/pii-types.md", r"^Total:\s*(\d+)\s*types"),
+            targets=(
+                ("README.md", r"([0-9]+) PII types"),
+                ("README.zh.md", r"([0-9]+) 类 PII"),
+                ("demo/js/strings.js", r"([0-9]+) 类隐私信息"),
+            ),
+        ),
+        "pii-count-parity",
     ),
     # Tree debris / test hygiene.
     BddTestConventions(
@@ -125,6 +141,7 @@ CHECKS = [
     # Structural gates (package import, manifest purity, module size budgets).
     NoCircularImport("argus_redact"),
     ManifestPurity(),
+    PluginRegistry(configured=True),
     # Validate path/file inclusion scopes too (paths= selectors), not only exclusions.
     ExemptionLiveness(check_scopes=True),
     ExemptionGrowth(anchor=_EXEMPTION_BASELINE),
@@ -136,9 +153,8 @@ CHECKS = [
         },
     ),
     # Invariant suites fail out loud; optional/model/e2e suites may skip.
-    # Optional-dependency (MCP/Starlette extras) and POSIX-platform guards live
-    # outside the invariant skip gate; see the waiver trailers in the adoption
-    # commit for the seven excluded test modules.
+    # Structured allows cover only optional-extra importorskip and POSIX/platform
+    # skipif guards; co-located invariant tests stay inside the skip gate.
     NoSkippedTests(
         paths=(
             "tests/core/**",
@@ -149,14 +165,11 @@ CHECKS = [
             "tests/docs/**",
             "tests/test_*.py",
         ),
-        exclude_paths=(
-            "tests/cli/test_cli.py",
-            "tests/cli/test_cli_inprocess.py",
-            "tests/core/test_types_str_rejected.py",
-            "tests/security/test_cli_write_safety.py",
-            "tests/security/test_file_perms.py",
-            "tests/security/test_mcp_token_lifecycle.py",
-            "tests/security/test_server_auth.py",
+        allow=(
+            ("importorskip", "mcp"),
+            ("importorskip", "starlette"),
+            ("skipif_reason", r"^POSIX"),
+            ("skipif_reason", r"^starlette"),
         ),
     ),
     # Confined imports / call bans (replaces tests/architecture/test_layer_purity.py).

@@ -8,7 +8,8 @@ stops the PyPI/crates.io split that broke the v0.7.12 crate publish (pyproject
 bumped, Cargo left behind → `cargo publish` hit "version already exists").
 
 Run: `make sync-docs-version`
-CI check: `make sync-docs-version-check` (exit 1 if any drift)
+CI check: ratch `ValueParity` gates (`version-parity` + `pii-count-parity`) in
+`ratch_checks.py`; `make sync-docs-version-check` remains a manual check.
 """
 
 from __future__ import annotations
