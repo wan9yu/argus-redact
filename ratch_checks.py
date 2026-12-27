@@ -38,9 +38,10 @@ from ratch.checks.value_parity import ValueParity
 # legacy history predates this manifest.
 _HISTORY_BASELINE = "d88aa0accc9cd3295b97261d04745b04122a2ea5"
 
-# Adoption commit for exemption-growth: later path-exemption growth needs a
-# "Ratch-Exemption-Growth: <check_id> <kind> <glob>" commit trailer per entry.
-_EXEMPTION_BASELINE = "1483163fb4af756036b9b0a1f9cf64960d643aab"
+# Re-anchor commit for exemption-growth (post-NoSkippedTests manifest): later
+# exemption growth needs a "Ratch-Exemption-Growth: <check_id> <kind> <value>"
+# commit trailer per entry; moving this anchor needs a Ratch-Reanchor trailer.
+_EXEMPTION_BASELINE = "8669ca59b692f4eb6e95d22d58b5dcb517e26a03"
 
 
 def _argus_parser():
