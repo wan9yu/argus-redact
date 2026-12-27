@@ -14,7 +14,7 @@ ruff format --check src/ tests/
 
 echo ""
 echo "=== ratchet ==="
-python -m ratch check --compact
+python -m ratch check --compact --require-checks
 
 echo ""
 case "$MODE" in

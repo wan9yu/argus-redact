@@ -101,7 +101,7 @@ jobs:
           pip install -e ".[dev,serve,mcp,full]" -c constraints/mcp.txt
           pip install -e ".[presidio]"
       - name: Run ratch gates
-        run: python -m ratch check --compact
+        run: python -m ratch check --compact --require-checks
       - name: Run pyright (src/ gate)
         run: npx --yes pyright@1.1.414 --pythonpath "$(python -c 'import sys; print(sys.executable)')"
 
