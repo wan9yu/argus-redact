@@ -102,6 +102,24 @@ jobs:
           pip install -e ".[presidio]"
       - name: Run ratch gates
         run: python -m ratch check --compact --require-checks
+      - name: Run ratch replay gates (gate-integrity + exemption-growth vs base)
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          # Rule-replay base: PR target base, or the previous commit on push;
+          # tag/reusable-workflow runs may have no `before`, so fall back to
+          # HEAD^ (release tags always have a parent release commit).
+          BASE="${PR_BASE_SHA:-$PUSH_BEFORE_SHA}"
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git rev-parse --verify --quiet "${BASE}^{commit}" >/dev/null; then
+            BASE=$(git rev-parse --verify HEAD^ 2>/dev/null || true)
+          fi
+          if [ -z "$BASE" ]; then
+            echo "ratch replay: no base commit available" >&2
+            exit 3
+          fi
+          echo "ratch replay base: $BASE"
+          python -m ratch check --rules-from "$BASE" --only gate-integrity --only exemption-growth --require-checks --compact
       - name: Run pyright (src/ gate)
         run: npx --yes pyright@1.1.414 --pythonpath "$(python -c 'import sys; print(sys.executable)')"
 
