@@ -56,7 +56,7 @@
     PatternData(
         type_: "gender",
         label: "[性别已脱敏]",
-        pattern: r"性别\s*[:：]?\s*[男女]|[男女]性|(?i:gender|sex)\s*[:.]?\s*(?:male|female|man|woman|M|F)",
+        pattern: r"性别\s*[:：]?\s*[男女]|[男女]性|(?i:gender|sex)\s*[:.]?\s*(?i:male|female|man|woman|M|F)\b",
         description: "Gender (Chinese 性别/男性/女性 + English gender/sex)",
     ),
     PatternData(
