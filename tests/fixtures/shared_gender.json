@@ -40,6 +40,45 @@
         "description": "English sex F"
     },
     {
+        "id": "gender_en_male_capitalized",
+        "input": "Gender: Male",
+        "should_match": true,
+        "type": "gender",
+        "expected_text": "Gender: Male",
+        "description": "Capitalized English gender male matches the full value"
+    },
+    {
+        "id": "gender_en_female_capitalized",
+        "input": "Gender: Female",
+        "should_match": true,
+        "type": "gender",
+        "expected_text": "Gender: Female",
+        "description": "Capitalized English gender female matches the full value"
+    },
+    {
+        "id": "gender_en_man_capitalized",
+        "input": "Sex: Man",
+        "should_match": true,
+        "type": "gender",
+        "expected_text": "Sex: Man",
+        "description": "Capitalized English sex man matches the full value"
+    },
+    {
+        "id": "gender_en_woman_capitalized",
+        "input": "Gender: Woman",
+        "should_match": true,
+        "type": "gender",
+        "expected_text": "Gender: Woman",
+        "description": "Capitalized English gender woman matches the full value"
+    },
+    {
+        "id": "gender_en_masculine_boundary",
+        "input": "gender: masculine",
+        "should_match": false,
+        "type": "gender",
+        "description": "Single-letter M alternative must not match inside a longer word"
+    },
+    {
         "id": "plain_text",
         "input": "nothing here",
         "should_match": false,

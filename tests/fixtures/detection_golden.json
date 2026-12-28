@@ -1874,9 +1874,37 @@
   },
   "redacted": "GEN-49484"
  },
+ "shared_gender.json:gender_en_female_capitalized": {
+  "key": {
+   "GEN-49484": "Gender: Female"
+  },
+  "redacted": "GEN-49484"
+ },
  "shared_gender.json:gender_en_male": {
   "key": {
    "GEN-49484": "gender: male"
+  },
+  "redacted": "GEN-49484"
+ },
+ "shared_gender.json:gender_en_male_capitalized": {
+  "key": {
+   "GEN-49484": "Gender: Male"
+  },
+  "redacted": "GEN-49484"
+ },
+ "shared_gender.json:gender_en_man_capitalized": {
+  "key": {
+   "GEN-49484": "Sex: Man"
+  },
+  "redacted": "GEN-49484"
+ },
+ "shared_gender.json:gender_en_masculine_boundary": {
+  "key": {},
+  "redacted": "gender: masculine"
+ },
+ "shared_gender.json:gender_en_woman_capitalized": {
+  "key": {
+   "GEN-49484": "Gender: Woman"
   },
   "redacted": "GEN-49484"
  },
