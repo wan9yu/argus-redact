@@ -22,6 +22,7 @@ from ratch.checks.exemption_liveness import ExemptionLiveness
 from ratch.checks.first_person import NoFirstPerson
 from ratch.checks.font_cdn import NoExternalFontCdn
 from ratch.checks.forbidden_literal import NoForbiddenLiteral
+from ratch.checks.gate_integrity import GateIntegrity
 from ratch.checks.hash_named_test import NoHashNamedTest
 from ratch.checks.internal_refs import NoInternalRefs
 from ratch.checks.loc_cap import LocCap
@@ -146,6 +147,7 @@ CHECKS = [
     # Validate path/file inclusion scopes too (paths= selectors), not only exclusions.
     ExemptionLiveness(check_scopes=True),
     ExemptionGrowth(anchor=_EXEMPTION_BASELINE),
+    GateIntegrity(anchor=_EXEMPTION_BASELINE),
     LocCap(
         max_lines=1000,
         budgets={
